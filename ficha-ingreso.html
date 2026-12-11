@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="https://hub.spacioam.com/js/sa-sesion.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de ingreso · Grow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;1,400&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  Grow · Onboarding de apartamentos nuevos · Ficha de ingreso del edificio y de cada apartamento.
+  Uso:  https://grow.spacioam.com/ficha-ingreso.html?edificio=verdu
+  Lo llena el equipo (con la sesión de Spacio AM). Guarda en 31_ESTADO_PROYECTO como DATOS-FICHA-<edificio>
+  (las filas DATOS- no entran a la lista de proyectos de Grow) y sube fotos a
+  Drive: Propiedades/<Edificio>/Ficha de ingreso/<pestaña>. Al marcar todo como listo avisa a hola@spacioam.com.
+-->
+<style>
+:root{--bg:#fbf9f5;--ink:#1d1a16;--soft:#6b6157;--line:#e3d9cc;--wal:#8a6a4f;--sand:#f1ebe2;--field:#fff;--warn:#9a4b2f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1{font-family:Cormorant,Georgia,serif;font-weight:500;line-height:1.05;margin:0;font-size:clamp(36px,6vw,54px);text-wrap:balance}
+h1 i{font-style:italic;font-weight:400}
+.k{font-size:13px;color:var(--soft)}
+header{padding:clamp(26px,5vw,52px) max(5vw,18px) 16px;max-width:820px;margin:0 auto}
+header p{max-width:60ch;margin:12px 0 0}
+.status{margin-top:12px;font-size:13px;color:var(--soft);min-height:20px}
+.status b{color:var(--wal)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{max-width:820px;margin:0 auto;padding:0 max(5vw,18px);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;font:inherit;font-size:14px;background:none;border:0;color:var(--soft);padding:14px 12px 12px;min-height:44px;border-bottom:2px solid transparent;cursor:pointer;display:flex;align-items:center;gap:8px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--wal);font-weight:600}
+.pct{font-size:11px;padding:2px 7px;border-radius:10px;background:var(--sand);color:var(--soft)}
+.pct.full{background:var(--wal);color:#fff}
+main{max-width:820px;margin:0 auto;padding:16px max(5vw,18px) 120px}
+fieldset{border:0;padding:0;margin:32px 0 0}
+legend{font-family:Cormorant,Georgia,serif;font-size:29px;padding:0;margin-bottom:4px}
+.lead{font-size:14px;color:var(--soft);margin:0 0 12px;max-width:62ch}
+.q{margin:18px 0 0}
+.q>label,.q>.lab{display:block;font-weight:500;font-size:15px;margin-bottom:6px}
+.q .h{display:block;font-size:13px;color:var(--soft);margin:-2px 0 8px}
+.req{color:var(--warn);font-weight:600}
+input[type=text],input[type=tel],input[type=number],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:11px 12px;min-height:46px}
+textarea{min-height:108px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--wal);outline-offset:1px;border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;font-size:14px;background:var(--field)}
+.chip input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip input:focus-visible+span{outline:2px solid var(--wal);outline-offset:2px}
+.up{border:1px dashed var(--line);border-radius:8px;padding:14px;background:var(--field)}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.thumbs .t{position:relative;display:block;width:96px;height:72px;border-radius:4px;overflow:hidden;background:var(--sand)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs .doc{display:flex;align-items:center;justify-content:center;padding:6px;text-align:center;height:100%;font-size:12px;color:var(--ink);text-decoration:none}
+.thumbs button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(20,16,12,.7);color:#fff;cursor:pointer}
+.err{color:var(--warn);font-size:13px;margin-top:8px}
+.done{margin-top:40px;padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.btn{font:inherit;font-weight:600;font-size:15px;min-height:48px;padding:12px 22px;border-radius:24px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.gate{max-width:820px;margin:24px auto;padding:0 max(5vw,18px)}
+.gate .box{background:var(--sand);border-radius:10px;padding:22px}
+@media(max-width:600px){legend{font-size:25px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Spacio AM · Grow · Onboarding de apartamentos</div>
+  <h1 id="titulo">Ficha de ingreso</h1>
+  <p id="intro"></p>
+  <div class="status" id="status">Conectando con Grow…</div>
+</header>
+<nav><div class="in" id="tabs" role="tablist"></div></nav>
+<div class="gate" id="gate" hidden></div>
+<main id="main" aria-live="polite"></main>
+
+<script>
+{
+const API_URL = "https://script.google.com/macros/s/AKfycbxECFedgEkQF7wh9k__sLYza_jDO6yCljHVFBv984zZT2C73awX1ChqWXXdkiEfkA/exec";
+
+/* Edificios en onboarding. Para uno nuevo, agrega su entrada aquí. */
+const EDIFICIOS = {
+  verdu: { nombre: "Edificio Verdú", direccion: "Avenida Las Américas 24-04, zona 13",
+    unidades: [["309","1 habitación · piso 3"],["407","Estudio · piso 4"],["1309","Estudio · piso 13"],["1509","Estudio · piso 15"],["613","2 habitaciones · piso 6"]] }
+};
+const qs = new URLSearchParams(location.search);
+const ED_ID = (qs.get("edificio") || "verdu").toLowerCase();
+const ED = EDIFICIOS[ED_ID];
+const PID = "DATOS-FICHA-" + ED_ID;
+
+const AMEN = ["Piscina","Gimnasio","Salón social","Terraza / rooftop","Área de BBQ","Coworking","Lavandería común","Área de niños","Ascensor","Seguridad 24 h","Parqueo de visitas","Acepta mascotas"];
+const LOCKS = ["igloohome","TTLock","Llave física","Tarjeta del edificio","Otra"];
+/* [clave, pregunta, tipo, ayuda, opciones, obligatoria] */
+const B_SECTIONS = [
+ ["Contactos del edificio","Los números a los que el huésped o el equipo llaman si algo falla.",[
+  ["admin_nombre","Nombre de la administración o administrador","text"],
+  ["admin_tel","Número de administración","tel","Con código de área si no es de Guatemala",null,true],
+  ["recep_tel","Número de recepción o garita","tel","",null,true],
+  ["recep_horario","Horario de recepción","text","Ej.: 24 horas, o de 6:00 a 22:00"],
+  ["emergencias","Otro número útil (mantenimiento, seguridad)","text"]]],
+ ["Normas del edificio","Si ya te compartieron el reglamento, súbelo aquí. Si no, se sube después.",[
+  ["normas_arch","Reglamento o normas del edificio","file","Fotos o PDF. Puedes subir varias páginas"],
+  ["normas_clave","Reglas que el huésped debe saber sí o sí","textarea","Horario de silencio, visitas, mudanzas, áreas comunes, basura"]]],
+ ["Amenities del edificio","Marca solo lo que los huéspedes pueden usar.",[
+  ["amenities","Amenities disponibles","chips","",AMEN],
+  ["amen_otros","Otras amenities o condiciones","text","Ej.: la piscina requiere reservación"],
+  ["amen_horario","Horarios de las amenities","textarea","Ej.: gimnasio de 5:00 a 22:00"]]],
+ ["Proceso de ingreso","Paso a paso, tal como lo vive un huésped desde que llega al edificio.",[
+  ["registro_previo","¿El edificio pide registrar al huésped antes de que llegue?","select","",["","Sí","No","No sé todavía"],true],
+  ["registro_como","Si pide registro: ¿a quién, por qué medio y con cuánta anticipación?","textarea","Ej.: lista por WhatsApp a garita 24 h antes, nombre completo y DPI o pasaporte"],
+  ["ingreso_pasos","Proceso de ingreso paso a paso","textarea","Ej.: 1) Se anuncia en garita. 2) Muestra documento. 3) Toma el ascensor…",null,true],
+  ["ingreso_vehiculo","Si llega en carro: ¿cómo entra al parqueo?","textarea"],
+  ["ingreso_fotos","Fotos de la entrada, garita o lobby","file","Ayudan a que el huésped reconozca a dónde llegar"]]],
+ ["Llaves, tarjetas y chapas","",[
+  ["chapa_tipo","Tipo de chapa que vamos a usar","chips","",LOCKS],
+  ["tarjetas_donde","¿Dónde se dejan las tarjetas o llaves de acceso del edificio?","textarea","Ej.: dentro del apartamento, en la bandeja de la entrada",null,true],
+  ["tarjeta_costo","Costo de reposición si el huésped pierde la tarjeta","text","Ej.: Q300"],
+  ["salida","Proceso de salida (check-out)","textarea","Qué hace el huésped con tarjetas y llaves al irse"]]],
+ ["Notas generales","",[
+  ["basura","¿Dónde se deja la basura?","text"],
+  ["notas","Cualquier otra cosa que debamos saber del edificio","textarea"]]]
+];
+const U_SECTIONS = [
+ ["Acceso al apartamento","",[
+  ["chapa_tipo","Tipo de chapa de este apartamento","chips","Si es igual al resto del edificio, marca la misma",LOCKS],
+  ["chapa_id","Nombre o ID de la chapa en la app","text","No pongas códigos aquí"],
+  ["tarjetas_n","¿Cuántas tarjetas o llaves hay?","number"],
+  ["tarjetas_donde","¿Dónde quedan para el huésped?","text"]]],
+ ["Parqueo","",[
+  ["parqueo_num","Número de parqueo","text","Si son varios, sepáralos con coma",null,true],
+  ["parqueo_nivel","Nivel o sótano","text"],
+  ["parqueo_nota","Indicaciones para encontrarlo","text","Ej.: al bajar la rampa, a la izquierda, junto a la columna 12"],
+  ["parqueo_foto","Foto del parqueo","file"]]],
+ ["Wifi Spacio AM","La red con nuestro nombre y nuestra clave estándar.",[
+  ["wifi_sam_ok","¿Se pudo configurar la red de Spacio AM?","select","",["","Sí","No","Pendiente"],true],
+  ["wifi_sam_red","Nombre de la red (SSID)","text"],
+  ["wifi_sam_clave","Contraseña","text"]]],
+ ["Wifi de respaldo","La red que trae el router por defecto. Es obligatoria aunque la de Spacio AM funcione: si un día falla, esta es la que le damos al huésped.",[
+  ["wifi_resp_red","Nombre de la red por defecto","text","Tal como aparece en la etiqueta del router",null,true],
+  ["wifi_resp_clave","Contraseña por defecto","text","",null,true],
+  ["wifi_resp_foto","Foto de la etiqueta del router","file","Si no puedes escribir la red y la clave, la foto basta"],
+  ["wifi_proveedor","Proveedor de internet","text","Ej.: Tigo, Claro"]]],
+ ["Notas del apartamento","",[
+  ["notas","Detalles propios de este apartamento","textarea","Agua caliente, breaker, ventanas, ruido"]]]
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const setStatus = h => { $("#status").innerHTML = h; };
+let data = { edificio: {}, unidades: {} }, version = 0, current = "edificio", ready = false, quien = "";
+const dirty = {};   // "edificio.k" / "u:309.k" → valor, lo que falta mandar
+
+const secs = t => t === "edificio" ? B_SECTIONS : U_SECTIONS;
+const bag = t => t === "edificio" ? (data.edificio = data.edificio || {}) : ((data.unidades = data.unidades || {})[t] = data.unidades[t] || {});
+const filled = v => Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== "";
+function faltan(t) {
+  const d = bag(t); let m = secs(t).flatMap(s => s[2]).filter(f => f[5] && !filled(d[f[0]]));
+  if (t !== "edificio" && filled(d.wifi_resp_foto)) m = m.filter(f => f[0] !== "wifi_resp_red" && f[0] !== "wifi_resp_clave");
+  return m;
+}
+function pct(t) { const d = bag(t), all = secs(t).flatMap(s => s[2]); return Math.round(all.filter(f => filled(d[f[0]])).length / all.length * 100); }
+
+/* ── API de Grow (sa-sesion.js añade la sesión a cada POST) ── */
+function api(action, payload, ms) {
+  const ctrl = window.AbortController ? new AbortController() : null;
+  const t = setTimeout(() => ctrl && ctrl.abort(), ms || 25000);
+  return fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...payload }), signal: ctrl ? ctrl.signal : undefined })
+    .then(r => r.json()).then(j => { clearTimeout(t); if (!j.ok) throw new Error(j.error || "error"); return j.data; })
+    .catch(e => { clearTimeout(t); throw e; });
+}
+
+/* ── pintar ── */
+function renderTabs() {
+  const tabs = [["edificio","Edificio"]].concat(ED.unidades.map(u => [u[0], u[0]]));
+  $("#tabs").innerHTML = tabs.map(([id, l]) => {
+    const lista = bag(id).estado === "lista";
+    return `<button role="tab" id="tab-${esc(id)}" aria-selected="${id === current}" data-tab="${esc(id)}">${esc(l)}<span class="pct${lista ? " full" : ""}">${lista ? "Lista" : pct(id) + "%"}</span></button>`;
+  }).join("");
+}
+function thumb(a, k, i) {
+  const img = String(a.mime || "").startsWith("image/");
+  const href = /^https:\/\//.test(a.ver || "") ? a.ver : "#";
+  return `<span class="t">${img && /^https:\/\//.test(a.url || "") ? `<a href="${esc(href)}" target="_blank" rel="noopener"><img src="${esc(a.url)}" alt="${esc(a.nombre)}"></a>` : `<a class="doc" href="${esc(href)}" target="_blank" rel="noopener">${esc(a.nombre || "Archivo")}</a>`}<button type="button" aria-label="Quitar ${esc(a.nombre)}" data-rm="${esc(k)}" data-i="${i}">×</button></span>`;
+}
+function field(f, d) {
+  const [k, l, type, help, opt, req] = f, id = "f_" + k, v = d[k];
+  const lab = `${esc(l)}${req ? ' <span class="req" aria-hidden="true">*</span>' : ""}`, h = help ? `<span class="h">${esc(help)}</span>` : "";
+  if (type === "textarea") return `<div class="q"><label for="${id}">${lab}</label>${h}<textarea id="${id}" data-k="${k}">${esc(v)}</textarea></div>`;
+  if (type === "select") return `<div class="q"><label for="${id}">${lab}</label>${h}<select id="${id}" data-k="${k}">${opt.map(o => `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${o ? esc(o) : "Elige una opción"}</option>`).join("")}</select></div>`;
+  if (type === "chips") { const sel = Array.isArray(v) ? v : []; return `<div class="q" role="group" aria-labelledby="${id}"><span class="lab" id="${id}">${lab}</span>${h}<div class="chips">${opt.map(o => `<label class="chip"><input type="checkbox" data-k="${k}" value="${esc(o)}" ${sel.includes(o) ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</div></div>`; }
+  if (type === "file") { const list = Array.isArray(v) ? v : []; return `<div class="q"><span class="lab">${lab}</span>${h}<div class="up"><input type="file" data-file="${k}" multiple accept="image/*,application/pdf" aria-label="${esc(l)}"><div class="thumbs">${list.map((a, i) => thumb(a, k, i)).join("")}</div><div class="err" id="err_${k}"></div></div></div>`; }
+  return `<div class="q"><label for="${id}">${lab}</label>${h}<input type="${type === "tel" ? "tel" : type === "number" ? "number" : "text"}" ${type === "number" ? 'inputmode="numeric" min="0"' : ""} id="${id}" data-k="${k}" value="${esc(v)}" autocomplete="off"></div>`;
+}
+function missingText(t) {
+  const m = faltan(t), d = bag(t);
+  return m.length ? "Faltan: " + m.map(f => f[1]).join(" · ") : (d.estado === "lista" ? "Marcada como lista." : "Todo lo obligatorio está completo.");
+}
+function render() {
+  renderTabs();
+  const t = current, d = bag(t), u = ED.unidades.find(x => x[0] === t);
+  const head = t === "edificio"
+    ? `<fieldset style="margin-top:6px"><legend>${esc(ED.nombre)}</legend><p class="lead">${esc(ED.direccion)}. Se responde una sola vez y aplica a todos los apartamentos.</p></fieldset>`
+    : `<fieldset style="margin-top:6px"><legend>Apartamento ${esc(t)}</legend><p class="lead">${esc(u[1])}. Solo lo propio de este apartamento.</p></fieldset>`;
+  const body = secs(t).map(([title, lead, fs]) => `<fieldset><legend>${esc(title)}</legend>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}${fs.map(f => field(f, d)).join("")}</fieldset>`).join("");
+  const i = ED.unidades.findIndex(x => x[0] === t), next = t === "edificio" ? ED.unidades[0][0] : (ED.unidades[i + 1] || [null])[0];
+  $("#main").innerHTML = head + body + `<div class="done"><div class="k" id="missing"></div><div style="display:flex;gap:10px;flex-wrap:wrap">${next ? `<button class="btn ghost" type="button" data-go="${esc(next)}">Siguiente: apartamento ${esc(next)}</button>` : ""}<button class="btn" type="button" id="finish">${d.estado === "lista" ? "Reabrir" : "Marcar como lista"}</button></div></div>`;
+  $("#missing").textContent = missingText(t);
+}
+
+/* ── guardar (autoguardado con versión; si alguien más guardó, se mezcla) ── */
+let timer = null, saving = false, again = false;
+function setVal(k, v) {
+  bag(current)[k] = v;
+  dirty[(current === "edificio" ? "edificio" : "u:" + current) + "." + k] = v;
+  renderTabs(); const m = $("#missing"); if (m) m.textContent = missingText(current);
+  clearTimeout(timer); setStatus("Guardando…"); timer = setTimeout(flush, 900);
+}
+function aplicar(base, cambios) {
+  const o = JSON.parse(JSON.stringify(base || {})); o.edificio = o.edificio || {}; o.unidades = o.unidades || {};
+  Object.keys(cambios).forEach(p => { const dot = p.indexOf("."), sec = p.slice(0, dot), k = p.slice(dot + 1);
+    if (sec === "edificio") o.edificio[k] = cambios[p]; else { const u = sec.slice(2); (o.unidades[u] = o.unidades[u] || {})[k] = cambios[p]; } });
+  return o;
+}
+async function flush() {
+  if (!ready) return;
+  if (saving) { again = true; return; }
+  const cambios = { ...dirty }; if (!Object.keys(cambios).length) return;
+  saving = true;
+  try {
+    let intento = 0, r;
+    while (intento++ < 3) {
+      const json = JSON.stringify({ ...data, edificio_id: ED_ID, actualizado: new Date().toISOString() });
+      r = await api("saveState", { proyecto_id: PID, version, json, por: quien || "ficha de ingreso" });
+      if (r && r.saved) { version = r.version; break; }
+      if (r && r.conflict) { let srv = {}; try { srv = JSON.parse(String(r.json || "{}").replace(/^~/, "")) || {}; } catch (e) {} version = r.version; data = aplicar(srv, cambios); continue; }
+      throw new Error("sin respuesta");
+    }
+    Object.keys(cambios).forEach(p => { if (dirty[p] === cambios[p]) delete dirty[p]; });
+    setStatus("<b>Guardado</b> · " + new Date().toLocaleTimeString("es-GT", { hour: "2-digit", minute: "2-digit" }));
+  } catch (e) {
+    setStatus("No se pudo guardar (" + esc(e.message || e) + "). Lo escrito sigue aquí; se reintenta solo.");
+    clearTimeout(timer); timer = setTimeout(flush, 8000);
+  } finally { saving = false; if (again) { again = false; flush(); } }
+}
+
+/* ── subir archivos a Drive (Propiedades/<Edificio>/Ficha de ingreso/<pestaña>) ── */
+function leerB64(blob) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); }); }
+async function achicar(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)/i.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file); const s = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(b => ok(b || file), "image/jpeg", 0.85));
+  } catch (e) { return file; }
+}
+async function upload(input) {
+  const k = input.dataset.file, t = current, err = document.getElementById("err_" + k); err.textContent = "";
+  const files = [...input.files]; input.disabled = true;
+  for (const f of files) {
+    try {
+      setStatus("Subiendo " + esc(f.name) + "…");
+      const b = await achicar(f), mime = b.type || f.type || "application/octet-stream";
+      if (b.size > 8e6) throw new Error("El archivo pesa más de 8 MB. Sube una foto en su lugar.");
+      const r = await api("uploadFile", { b64: await leerB64(b), name: (t === "edificio" ? "Edificio" : t) + " · " + f.name.replace(/\.(heic|heif|png|webp)$/i, ".jpg"), mime, subfolder: "Propiedades/" + ED.nombre + "/Ficha de ingreso/" + (t === "edificio" ? "Edificio" : t) }, 90000);
+      if (current !== t) current = t;
+      setVal(k, [...(bag(t)[k] || []), { nombre: f.name, mime, fileId: r.fileId, url: r.url, ver: r.verUrl }]);
+    } catch (e) { err.textContent = "No se pudo subir " + f.name + ": " + (e.message || e); }
+  }
+  render();
+}
+
+/* ── eventos ── */
+document.addEventListener("input", e => { const el = e.target; if (!ready || !el.dataset.k || el.type === "checkbox") return; setVal(el.dataset.k, el.value); });
+document.addEventListener("change", e => {
+  const el = e.target; if (!ready) return;
+  if (el.type === "checkbox" && el.dataset.k) setVal(el.dataset.k, [...document.querySelectorAll(`input[type=checkbox][data-k="${el.dataset.k}"]:checked`)].map(x => x.value));
+  if (el.tagName === "SELECT" && el.dataset.k) setVal(el.dataset.k, el.value);
+  if (el.dataset.file) upload(el);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tab || b.dataset.go) { current = b.dataset.tab || b.dataset.go; render(); scrollTo({ top: 0 }); document.getElementById("tab-" + current)?.scrollIntoView({ inline: "center", block: "nearest" }); return; }
+  if (!ready) return;
+  if (b.dataset.rm) { const k = b.dataset.rm, l = [...(bag(current)[k] || [])]; l.splice(+b.dataset.i, 1); setVal(k, l); render(); return; }
+  if (b.id === "finish") {
+    const lista = bag(current).estado !== "lista"; setVal("estado", lista ? "lista" : "en curso"); render();
+    const todas = ["edificio"].concat(ED.unidades.map(u => u[0])).every(t => bag(t).estado === "lista");
+    if (lista && todas) api("notify", { to: "hola@spacioam.com", subject: "Grow · Ficha de ingreso lista · " + ED.nombre,
+      body: "La ficha de ingreso de " + ED.nombre + " quedó completa" + (quien ? " (" + quien + ")" : "") + ".\nVer: " + location.origin + location.pathname + "?edificio=" + ED_ID }).catch(() => {});
+  }
+});
+
+/* ── arranque ── */
+(async () => {
+  if (!ED) { $("#titulo").textContent = "Ficha de ingreso"; setStatus("Este enlace no corresponde a ningún edificio en onboarding."); return; }
+  $("#titulo").innerHTML = `Ficha de ingreso, <i>${esc(ED.nombre)}</i>`;
+  $("#intro").innerHTML = `Primero llena la pestaña <b>Edificio</b>, que se responde una sola vez. Después llena una ficha por apartamento. Todo se guarda solo mientras escribes: puedes dejarlo a medias y volver. Si algo no lo sabes todavía, déjalo en blanco.`;
+  render();
+  let perfil = null;
+  try { perfil = window.SASesion && SASesion.verificar ? await SASesion.verificar() : null; } catch (e) {}
+  if (!perfil) {
+    setStatus("");
+    const g = $("#gate"); g.hidden = false;
+    g.innerHTML = `<div class="box"><p style="margin:0 0 14px">Para guardar, entra con tu cuenta de Spacio AM. Después vuelve a abrir este mismo enlace.</p><a class="btn" href="https://grow.spacioam.com/">Entrar a Grow</a></div>`;
+    return;
+  }
+  quien = perfil.email || "";
+  try {
+    const r = await api("getStates", { ids: [PID] });
+    const e = ((r && r.estados) || []).find(x => String(x.proyecto_id) === PID);
+    if (e) { version = e.version || 0; try { data = JSON.parse(String(e.json || "{}").replace(/^~/, "")) || data; } catch (x) {} }
+    data.edificio = data.edificio || {}; data.unidades = data.unidades || {};
+    ready = true; setStatus((perfil.nombre ? esc(perfil.nombre) + " · " : "") + "Listo para llenar · se guarda solo"); render();
+  } catch (e) {
+    const msg = String(e.message || e);
+    setStatus(/session|permiso|equipo|nada/i.test(msg) ? "Tu cuenta no tiene acceso a Grow todavía. Pídele a Juan que te lo active." : "No se pudo conectar con Grow (" + esc(msg) + "). Vuelve a abrir el enlace en unos minutos.");
+  }
+})();
+}
+</script>
+</body>
+</html>
