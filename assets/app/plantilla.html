@@ -4834,7 +4834,7 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                         <span style="font-size:11px;color:var(--fg-muted);width:10px">{{ r.chevron }}</span>
                         <div style="display:flex;flex-direction:column;gap:0;min-width:0;flex:1">
                           <span style="font-size:12.5px;font-family:var(--font-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.nombre }}</span>
-                          <span style="font-size:9.5px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.etapaNombre }} · {{ r.pct }}<sc-if value="{{ r.detenido }}" hint-placeholder-val="{{ false }}"><b title="{{ r.diasTitulo }}" style="font-weight:600;color:var(--color-attention-text)"> · Detenido {{ r.dias }} d</b></sc-if></span>
+                          <span style="font-size:9.5px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><sc-if value="{{ r.detenido }}" hint-placeholder-val="{{ false }}"><b title="{{ r.diasTitulo }}" style="font-weight:600;color:var(--color-attention-text)">Detenido {{ r.dias }} d · </b></sc-if>{{ r.etapaNombre }} · {{ r.pct }}</span>
                         </div>
                         <sc-if value="{{ r.completado }}" hint-placeholder-val="{{ false }}"><span style="font-size:8px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-success)">✓</span></sc-if>
                       </div>
@@ -5117,6 +5117,7 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
         <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:8px">
           <h1 class="t-h1" style="font-size:clamp(32px,4vw,44px)">{{ proy.nombre }}</h1>
           <span style="font-size:12.5px;color:var(--fg-muted);letter-spacing:0.08em">{{ proy.subtitulo }}</span>
+          <sc-if value="{{ proy.hayDias }}" hint-placeholder-val="{{ false }}"><span title="{{ proy.diasTitulo }}" style="display:inline-flex;align-items:center;align-self:center;padding:3px 10px;border-radius:999px;font-family:var(--font-sans);font-size:11px;font-weight:600;letter-spacing:0.02em;white-space:nowrap;background:{{ proy.diasBg }};color:{{ proy.diasFg }}">{{ proy.diasTexto }}</span></sc-if>
         </div>
         <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.TabNav" tabs="{{ projTabs }}" value="{{ projTabVal }}" on-change="{{ onProjTab }}" hint-size="100%,44px"></x-import>
 
@@ -11236,7 +11237,7 @@ class Component extends DCLogic {
     ];
     // proyecto seleccionado (admin)
     const pSel = s.proyectos.find(p => p.id === s.proyId);
-    vals.proy = pSel && db ? this.buildProy(pSel) : { ficha: [], pasos: [], archivos: [], visitaCampos: [], fotosGrid: [], espacios: [], presCats: [], presResumen: [], compRows: [], fxRows: [], ctFirmantes: [], ctDatos: [], ganttRows: [], checkRows: [], fxRowsDueno: [] };
+    vals.proy = pSel && db ? { ...this.buildProy(pSel), ...this.diasEtapa(pSel) } : { ficha: [], pasos: [], archivos: [], visitaCampos: [], fotosGrid: [], espacios: [], presCats: [], presResumen: [], compRows: [], fxRows: [], ctFirmantes: [], ctDatos: [], ganttRows: [], checkRows: [], fxRowsDueno: [] };
     /* El técnico solo ve Tareas y Visita. La pestaña Ante proyecto solo existe si el proyecto lo lleva. */
     /* Si al técnico se le asignaron acciones puntuales, sus pestañas salen de esas
        acciones y de nada más: con «Fotos pro» asignada ve la pestaña Lanzamiento
