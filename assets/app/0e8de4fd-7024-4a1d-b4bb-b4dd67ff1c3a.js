@@ -103,6 +103,10 @@
       return { id: d.dueno_id, nombre: d.nombre, email: d.email, telefono: d.telefono, nit: d.nit,
         props: out.proyectos.filter(function (p) { return p.duenoId === d.dueno_id; }).map(function (p) { return p.id; }) };
     });
+    // Cuentas de Spacio AM para depositar (41_CUENTAS). Sin filas, lista vacía: nunca las de ejemplo.
+    out.cuentas = (db["41_CUENTAS"] || []).filter(function (c) { return String(c.activa) !== "false" && c.activa !== false; })
+      .sort(function (a, b) { return (num(a.orden) || 0) - (num(b.orden) || 0); })
+      .map(function (c) { return { banco: c.banco || "", tipo: c.tipo || "", numero: String(c.numero || ""), nombre: c.nombre || "" }; });
     // Equipo real (17_USUARIOS). Sin esto la app usaba los nombres de ejemplo.
     var PALETA = ["#3B6691", "#3d6b52", "#8a4b8f", "#9a5020", "#6F6867", "#B54D36"];
     out.equipo = (db["17_USUARIOS"] || []).map(function (u, i) {

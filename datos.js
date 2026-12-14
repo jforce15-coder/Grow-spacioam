@@ -354,10 +354,10 @@ export const PROYECTOS = [
   }
 ];
 
-// Datos bancarios reales (contenido del link bit.ly/Spacioam-cuentasgt)
+// Cuentas DE EJEMPLO (solo perfil de demostración). Las reales viven en la hoja 41_CUENTAS de Grow.
 export const CUENTAS = [
-  { banco: "Banco Industrial", tipo: "Monetaria (Q)", numero: "123-456789-0", nombre: "Spacio AM, S.A." },
-  { banco: "BAC", tipo: "Ahorro (Q)", numero: "987654321", nombre: "Spacio AM, S.A." }
+  { banco: "Banco Industrial", tipo: "Monetaria (Q)", numero: "0000-EJEMPLO-1", nombre: "Spacio AM, S.A." },
+  { banco: "BAC", tipo: "Ahorro (Q)", numero: "0000-EJEMPLO-2", nombre: "Spacio AM, S.A." }
 ];
 
 // Contactos de primera llamada (previos al proceso). Los llena el administrador.

@@ -52,6 +52,8 @@ var ALC_REGLAS_ = {
   '23_RECEPCIONES': 'proyecto', '24_CORREOS': 'proyecto', '26_UNIDADES': 'proyecto', '27_FASES': 'proyecto',
   '28_PRESUPUESTOS_FASE': 'proyecto', '29_VISITA_UNIDAD': 'proyecto', '30_FOTOS': 'proyecto', '31_ESTADO_PROYECTO': 'proyecto',
   '02_DUENOS': ['dueno_id', null],
+  /* Las cuentas de Spacio AM para depositar: las ve todo propietario (no son datos de otro dueño); solo las activas. */
+  '41_CUENTAS': 'todos',
   '09_PRESUPUESTO_ITEMS': ['presupuesto_id', '08_PRESUPUESTOS', 'presupuesto_id'],
   '10_FACTURAS': ['factura_id', '11_FACTURA_ASIGNACIONES', 'factura_id'],
   '14_FIRMAS': ['contrato_id', '13_CONTRATOS', 'contrato_id'],
@@ -66,6 +68,7 @@ function alcFilas_(alc, nombre, filas, leer) {
   if (alc.rol !== 'dueno') return [];
   var regla = ALC_REGLAS_[nombre];
   if (!regla) return [];
+  if (regla === 'todos') return (filas || []).filter(function (f) { return String(f.activa) !== 'false' && f.activa !== false; });
   if (regla === 'proyecto') return (filas || []).filter(function (f) { return alcEsSuyo_(alc, f.proyecto_id); });
   if (regla[1] === null) return (filas || []).filter(function (f) { return alc.duenoIds.indexOf(String(f[regla[0]])) >= 0; });
   var ok = {};

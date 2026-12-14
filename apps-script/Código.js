@@ -69,7 +69,10 @@ var SCHEMA = {
      lleva el prefijo "~" para que rowToObj_ no intente parsearlo. */
   "31_ESTADO_PROYECTO": ["proyecto_id","version","actualizado","actualizado_por","json_1","json_2","json_3","json_4","json_5","json_6","json_7","json_8"],
   /* Enlaces cortos (grow.spacioam.com/k7q2m → enlace largo). Ver enlaces.js. No va en getAll. */
-  "40_ENLACES": ["codigo","url","app","creado","por","clics","ultimo"]
+  "40_ENLACES": ["codigo","url","app","creado","por","clics","ultimo"],
+  /* Cuentas de Spacio AM para que el propietario deposite. Las llena el administrador (o Alma con grow_cuentas).
+     Nunca van en el repo. Ver secCuentas_ en secretaria.js. */
+  "41_CUENTAS": ["cuenta_id","banco","tipo","numero","nombre","activa","orden"]
 };
 var ESTADO_SHEET = "31_ESTADO_PROYECTO", ESTADO_CHUNK = 45000, ESTADO_CHUNKS = 8;
 
