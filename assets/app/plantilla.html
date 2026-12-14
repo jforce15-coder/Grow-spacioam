@@ -6243,6 +6243,9 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                       <sc-for list="{{ cuentas }}" as="cu" hint-placeholder-count="2">
                         <div style="font-size:11px;color:var(--fg);background:var(--bg-alt);border-radius:8px;padding:8px 12px;line-height:1.5">{{ cu.banco }} · {{ cu.tipo }}<br>No. {{ cu.numero }} · {{ cu.nombre }}</div>
                       </sc-for>
+                      <sc-if value="{{ sinCuentas }}" hint-placeholder-val="{{ false }}">
+                        <span style="font-size:11px;color:var(--fg-muted)">Pide los datos de depósito a hola@spacioam.com</span>
+                      </sc-if>
                     </sc-if>
                   </div>
                   </sc-if>
@@ -7287,6 +7290,9 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                     <sc-for list="{{ cuentas }}" as="cu" hint-placeholder-count="2">
                       <div style="font-size:11px;color:var(--fg);background:var(--bg-alt);border-radius:8px;padding:8px 12px;line-height:1.5">{{ cu.banco }} · {{ cu.tipo }}<br>No. {{ cu.numero }} · {{ cu.nombre }}</div>
                     </sc-for>
+                    <sc-if value="{{ sinCuentas }}" hint-placeholder-val="{{ false }}">
+                      <span style="font-size:11px;color:var(--fg-muted)">Pide los datos de depósito a hola@spacioam.com</span>
+                    </sc-if>
                     <sc-for list="{{ dProy.depositos }}" as="dp" hint-placeholder-count="0">
                       <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-success)">
                         <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Icon" name="check" size="{{ 14 }}" color="var(--color-success)" hint-size="14px,14px"></x-import>
@@ -7478,7 +7484,7 @@ class Component extends DCLogic {
           // Cuenta real: manda el sheet y solo el sheet. Si la hoja no tiene proyectos,
           // el panel arranca vacío y el primer paso es crear el proyecto.
           this.setState({
-            db: { ...db, DUENOS: (h.duenos && h.duenos.length) ? h.duenos : [], EQUIPO: (h.equipo && h.equipo.length) ? h.equipo : [] },
+            db: { ...db, DUENOS: (h.duenos && h.duenos.length) ? h.duenos : [], EQUIPO: (h.equipo && h.equipo.length) ? h.equipo : [], CUENTAS: h.cuentas || [] },
             proyectos: h.proyectos || [],
             contactos: h.contactos || [],
             recepciones: h.recepciones || [],
@@ -7812,7 +7818,8 @@ class Component extends DCLogic {
       apiEstado: "ok",
       db: st.db ? { ...st.db,
         DUENOS: (h && h.duenos && h.duenos.length) ? h.duenos : [],
-        EQUIPO: this.__equipoAuth || ((h && h.equipo && h.equipo.length) ? h.equipo : [])
+        EQUIPO: this.__equipoAuth || ((h && h.equipo && h.equipo.length) ? h.equipo : []),
+        CUENTAS: (h && h.cuentas) || []
       } : st.db,
       proyectos: this.aplicarEstados((h && h.proyectos) || [], all && all["31_ESTADO_PROYECTO"]),
       contactos: (h && h.contactos) || [],
@@ -7884,7 +7891,8 @@ class Component extends DCLogic {
         apiEstado: "ok",
         db: st.db ? { ...st.db,
           DUENOS: (h && h.duenos && h.duenos.length) ? h.duenos : [],
-          EQUIPO: (h && h.equipo && h.equipo.length) ? h.equipo : []
+          EQUIPO: (h && h.equipo && h.equipo.length) ? h.equipo : [],
+          CUENTAS: (h && h.cuentas) || []
         } : st.db,
         proyectos: (h && h.proyectos) || [],
         contactos: (h && h.contactos) || [],
@@ -12488,7 +12496,8 @@ class Component extends DCLogic {
       if (w) { w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 700); this.setState({ modal: null }); this.avisar("Documento de presupuesto generado."); }
       else this.avisar("Permite las ventanas emergentes para generar el documento.");
     };
-    vals.cuentas = db ? db.CUENTAS : [];
+    vals.cuentas = (db && db.CUENTAS) || [];
+    vals.sinCuentas = !vals.cuentas.length;
     vals.enviarPresupuesto = () => {
       if (pSel) { this.upProy(pSel.id, pp => { pp.presupuesto.estado = "enviado"; return pp; }); if (pSel.etapa === "anteproyecto") this.setEtapa(pSel.id, "presupuesto", "attention"); }
       this.avisar("Presupuesto enviado al propietario para revisión.");

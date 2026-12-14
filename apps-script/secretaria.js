@@ -2,7 +2,7 @@
    Puerta de servidor a servidor para que la secretaria operativa del Hub consulte y mueva proyectos de Grow
    sin abrir la app. Escribe en las hojas Y en el estado compartido (31_ESTADO_PROYECTO), porque en la app el
    JSON del proyecto manda sobre la fila de 01_PROYECTOS: si solo se tocara la hoja, el cambio no se vería.
-   Body: { action:'__secretaria', token, op, ... }   op = resumen | equipo | crear | etapa | visita | dato | fotos | presupuesto_pdf | presupuesto_importar | acortar
+   Body: { action:'__secretaria', token, op, ... }   op = resumen | equipo | crear | etapa | visita | dato | cuentas | fotos | presupuesto_pdf | presupuesto_importar | acortar
    El token es propio de esta puerta (solo su huella vive aquí; el Hub guarda el texto en GROW_TOKEN). */
 var SEC_HASH_ = '57dc1bec6bf523ae0c0039302d883f8a1efefda52eb90d1da8a733d92e99a56e';
 var SEC_ETAPAS_ = ["desconocido", "reunion", "archivos", "visita", "decision", "anteproyecto", "presupuesto", "contrato", "ejecucion", "fotos", "lanzamiento", "revision", "descartado"];
@@ -22,6 +22,7 @@ function secretariaApi_(body) {
         : op === 'etapa' ? secEtapa_(body)
         : op === 'visita' ? secVisita_(body)
         : op === 'dato' ? secDato_(body)
+        : op === 'cuentas' ? secCuentas_(body)
         : op === 'fotos' ? secFotos_(body)
         : op === 'presupuesto_pdf' ? secPresupuestoPdf_(body)
         : op === 'presupuesto_importar' ? secPresupuestoImportar_(body)
@@ -190,12 +191,57 @@ function secDato_(b) {
   if (igual(antesD, valor) || (b.solo_si_vacio && antesD)) return { ok: true, sin_cambio: true, registro: String(dn.nombre || did), id: did, proyecto: nombreP, campo: campo, antes: antesD, ahora: antesD || valor };
   var d2 = {}; d2[col[0]] = valor;
   apiUpdate('02_DUENOS', did, d2);
+  /* Correo nuevo del dueño: se le abre el portal (como al crearlo). */
+  var acceso = null;
+  if (campo === 'email') { try { var rl = loginAltaDueno_(valor, dn.nombre, {}); acceso = !!(rl && rl.ok); } catch (eL) { acceso = false; } }
   var est = secEstados_();   // solo los proyectos de este dueño: tocar los demás les subiría la versión sin cambio
   Object.keys(est).filter(function (pid) { return est[pid].json && String(est[pid].json.duenoId || '') === String(did); }).forEach(function (pid) {
     secTocarEstado_(pid, function (j) { j[col[1]] = valor; return j; }, por);
   });
   cacheDrop_();
-  return { ok: true, registro: String(dn.nombre || did), id: did, proyecto: nombreP, campo: campo, antes: antesD, ahora: valor };
+  var rD = { ok: true, registro: String(dn.nombre || did), id: did, proyecto: nombreP, campo: campo, antes: antesD, ahora: valor };
+  if (acceso !== null) { rD.acceso = acceso; rD.portal = 'https://grow.spacioam.com'; }
+  return rD;
+}
+
+/* ═══ CUENTAS DE DEPÓSITO (hoja 41_CUENTAS) ═══
+   Las cuentas de Spacio AM donde el propietario deposita: salen en su portal y en el PDF del presupuesto.
+   Sin guardar: la lista. Con guardar = [{banco,tipo,numero,nombre}]: esas quedan activas (en ese orden) y las demás
+   se apagan (activa=false; no se borran). Nunca van en el repo: solo en la hoja. */
+function secCuentasHoja_() {
+  var ss = ss_(), sh = ss.getSheetByName('41_CUENTAS');
+  if (!sh) { sh = ss.insertSheet('41_CUENTAS'); sh.getRange(1, 1, 1, SCHEMA['41_CUENTAS'].length).setValues([SCHEMA['41_CUENTAS']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  sh.getRange('D:D').setNumberFormat('@');   // el número queda como texto (sin perder ceros ni guiones)
+  return sh;
+}
+function secCuentasActivas_() {
+  if (!ss_().getSheetByName('41_CUENTAS')) return [];
+  return readAll_('41_CUENTAS').filter(function (c) { return String(c.activa) !== 'false' && c.activa !== false; })
+    .sort(function (a, c) { return (Number(a.orden) || 0) - (Number(c.orden) || 0); });
+}
+function secCuentas_(b) {
+  secCuentasHoja_();
+  if (Array.isArray(b.guardar)) {
+    var nuevas = b.guardar.map(function (c, i) {
+      c = c || {};
+      var o = { banco: String(c.banco || '').trim().slice(0, 60), tipo: String(c.tipo || '').trim().slice(0, 60), numero: String(c.numero || '').trim().slice(0, 40), nombre: String(c.nombre || '').trim().slice(0, 80) };
+      if (!o.banco || !o.numero || !o.nombre) throw new Error('Cuenta ' + (i + 1) + ': faltan banco, número o a nombre de quién.');
+      if (String(o.numero).replace(/\D/g, '').length < 6) throw new Error('Cuenta ' + (i + 1) + ': el número debe tener al menos 6 dígitos.');
+      return o;
+    });
+    if (!nuevas.length) throw new Error('Manda al menos una cuenta.');
+    var todas = readAll_('41_CUENTAS'), clave = function (c) { return secNorm_(c.banco) + '|' + String(c.numero).replace(/\D/g, ''); }, usadas = {};
+    nuevas.forEach(function (c, i) {
+      var ya = todas.filter(function (x) { return clave(x) === clave(c) && !usadas[x.cuenta_id]; })[0];
+      var fila = { banco: c.banco, tipo: c.tipo, numero: c.numero, nombre: c.nombre, activa: true, orden: i + 1 };
+      if (ya) { usadas[ya.cuenta_id] = 1; apiUpdate('41_CUENTAS', ya.cuenta_id, fila); }
+      else { fila.cuenta_id = 'CU' + Date.now() + i; usadas[fila.cuenta_id] = 1; apiCreate('41_CUENTAS', fila); }
+    });
+    todas.forEach(function (x) { if (!usadas[x.cuenta_id] && String(x.activa) !== 'false' && x.activa !== false) apiUpdate('41_CUENTAS', x.cuenta_id, { activa: false }); });
+    cacheDrop_();
+    console.log('41_CUENTAS: ' + nuevas.length + ' activas · ALMA · ' + String(b.por || ''));
+  }
+  return { ok: true, cuentas: secCuentasActivas_().map(function (c) { return { cuenta_id: c.cuenta_id, banco: c.banco, tipo: c.tipo, numero: String(c.numero), nombre: c.nombre, activa: true }; }) };
 }
 
 /* Solo las columnas que existen en la hoja (03_EMBUDO_EVENTOS cambia de forma entre versiones). */
@@ -310,7 +356,7 @@ function secFotos_(b) {
 /* ═══ PRESUPUESTO EN PDF (Alma lo manda desde la conversación) ═══
    El mismo documento que la app imprime (Presupuesto · Spacio AM: ítems por categoría, resumen y total), con las
    mismas cuentas: mobiliario, fee, diseño de interiores y fotos pro. Sin las fotos del anteproyecto (en la app aún son
-   de muestra) ni las cuentas bancarias (los números de datos.js son de ejemplo): pide el depósito por hola@spacioam.com.
+   de muestra). Los datos para depositar salen de la hoja 41_CUENTAS; sin cuentas, pide el depósito por hola@spacioam.com.
    Se guarda en «Propiedades/<edificio>/<apto>/03 Presupuesto» con enlace de solo lectura (como las fotos) y vuelve en
    base64 para que el Hub lo mande por WhatsApp.
    Un proyecto lleva varios presupuestos (`presupuestos`, la lista de la pestaña Presupuesto; `presupuesto` es el activo):
@@ -357,6 +403,17 @@ function secPresCabeza_(p, eyebrow, sub, hoy) {
     '<b style="color:' + SEC_TINTA_ + ';font-size:10.5px">' + e(sub) + '</b><br>' +
     (p.dueno && p.dueno !== 'Propietario' ? e(p.dueno) + '<br>' : '') + e(hoy) + '</td></tr></table>';
 }
+/* Bloque «Datos para depositar» del PDF con las cuentas de 41_CUENTAS; sin cuentas, el texto de antes. */
+function secPresDeposito_(p) {
+  var e = secEsc_, cs = [];
+  try { cs = secCuentasActivas_(); } catch (x) {}
+  if (!cs.length) return '<p style="margin:0">Para los datos de depósito escribe a hola@spacioam.com indicando «' + e(p.nombre) + '».</p>';
+  return '<div style="' + SEC_EB_ + 'margin:10px 0 6px">Datos para depositar</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:9.5px;color:' + SEC_TINTA_ + '">' +
+    cs.map(function (c) { return '<tr><td style="padding:3px 0;border-bottom:1px solid #E5E1DB"><b>' + e(c.banco) + (c.tipo ? ' · ' + e(c.tipo) : '') + '</b></td>' +
+      '<td style="padding:3px 0;border-bottom:1px solid #E5E1DB;text-align:right">No. ' + e(c.numero) + ' · ' + e(c.nombre) + '</td></tr>'; }).join('') +
+    '</table><p style="margin:6px 0 0">Al depositar, sube tu comprobante en tu portal (grow.spacioam.com) o envíalo a hola@spacioam.com indicando «' + e(p.nombre) + '».</p>';
+}
 function secPresPie_(p, estado, resumen, total, hoy) {
   var e = secEsc_;
   return '<table style="width:100%;border-collapse:collapse;margin-top:8px;page-break-inside:avoid"><tr>' +
@@ -365,7 +422,7 @@ function secPresPie_(p, estado, resumen, total, hoy) {
     '<p style="margin:0 0 6px">El mobiliario se compra con el depósito del propietario; cada factura queda registrada en tu portal.</p>' +
     /* «Borrador» es un estado interno: el PDF va al propietario y no lo muestra (6-nov, Juan). */
     (estado && estado !== 'Borrador' ? '<p style="margin:0 0 6px">Estado: ' + e(estado) + '.</p>' : '') +
-    '<p style="margin:0">Para los datos de depósito escribe a hola@spacioam.com indicando «' + e(p.nombre) + '».</p></td>' +
+    secPresDeposito_(p) + '</td>' +
     '<td style="width:44%;vertical-align:top;background:' + SEC_TINTA_ + ';color:#FFFFFF;padding:16px 18px"><div style="' + SEC_EB_ + 'color:#D8D4CE;margin-bottom:8px">Resumen</div>' +
     '<table style="width:100%;border-collapse:collapse;color:#FFFFFF">' +
     resumen.map(function (r) { return '<tr><td style="font-size:10.5px;padding:3px 0">' + e(r.k) + '</td><td style="font-size:10.5px;padding:3px 0;text-align:right">' + secQ_(r.v) + '</td></tr>'; }).join('') +
