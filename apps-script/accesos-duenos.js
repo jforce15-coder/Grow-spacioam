@@ -3,7 +3,8 @@
    (login unificado) como «dueno» de Grow, sin contraseña: la primera vez que entra a Grow o al Portal de contratos
    se le pide crear la suya. Si ya existía, solo se le asegura el permiso (nunca se baja un rol de equipo).
    Se usa la acción addUser del login, que ahora pide la sesión de quien crea el dueño (un admin de Grow) o, en la
-   sincronización completa, la llave del robot (fase 1c: la llave compartida sola ya no da de alta usuarios). */
+   sincronización completa, la llave del robot (fase 1c: la llave compartida sola ya no da de alta usuarios). Con la sesión o
+   el robot el login no pide la llave compartida: aquí no va escrita. Decisión 169 del Hub (docs/decisiones/169-verify-sin-llave.md) */
 var LOGIN_URL_ = 'https://script.google.com/macros/s/AKfycbyX_ON7wF0Logs2EfL-K13MJXPDAGADWizVxJt_DP2ZAvSscS1qirYeZYOP5n-zfhnO/exec';
 
 function loginAltaDueno_(email, nombre, auth) {
@@ -12,7 +13,7 @@ function loginAltaDueno_(email, nombre, auth) {
   try { hechos = JSON.parse(p.getProperty('LOGIN_DUENOS') || '{}'); } catch (e) {}
   if (hechos[email]) return { ok: true, ya: true };
   var r = uf_(LOGIN_URL_, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
-    payload: JSON.stringify({ action: 'addUser', token: p.getProperty('LOGIN_TOKEN') || 'SpacioAM2026!', by: p.getProperty('LOGIN_ADMIN_EMAIL') || 'jovalle@spacioam.com',
+    payload: JSON.stringify({ action: 'addUser', by: p.getProperty('LOGIN_ADMIN_EMAIL') || 'jovalle@spacioam.com',
       email: email, nombre: String(nombre || '').trim() || email.split('@')[0], app: 'grow', rol: 'dueno',
       session: (auth && auth.session) || undefined, robot: (auth && auth.robot) || undefined }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
