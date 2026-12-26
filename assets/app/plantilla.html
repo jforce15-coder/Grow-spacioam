@@ -4693,7 +4693,8 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
         </sc-if>
 
         <sc-if value="{{ tabEmbudo }}" hint-placeholder-val="{{ true }}">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:24px 0 20px">
+          <!-- Ronda Grow (Hub #2243): en el teléfono las 4 cifras van de 2 en 2, para que el tablero (y lo detenido) se vea sin bajar. -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0 20px">
             <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.KpiCard" label="En captación" value="{{ kEmbudo }}" help="captación y calificación" hint-size="100%,120px"></x-import>
             <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.KpiCard" label="En diseño y cierre" value="{{ kCierre }}" help="anteproyecto → contrato" hint-size="100%,120px"></x-import>
             <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.KpiCard" label="En ejecución" value="{{ kEjecucion }}" accent="{{ true }}" help="compras y montaje" hint-size="100%,120px"></x-import>
