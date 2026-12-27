@@ -7999,15 +7999,12 @@ class Component extends DCLogic {
   }
   /* Quién firma por Spacio AM: el nombre exacto o un correo de la empresa (igual que alcEsSpacio_ en alcance.js). El rol no lo dice. */
   esSpacioAM(f) { return String((f && f.nombre) || "").trim().replace(/\s+/g, " ").toLowerCase() === "spacio am" || /@spacioam\.com$/i.test(String((f && f.correo) || "").trim()); }
-  /* Cuál de los firmantes es quien entró: por su correo; si no, el único propietario o el primero sin correo. −1: ninguno (alcMiFirma_). */
+  /* Cuál de los firmantes es quien entró: el primero con su correo que aún no firmó (dos propietarios pueden tener el mismo) o, si hay un
+     solo propietario, ese. Con varios y sin su correo, ninguno (−1): no se adivina. Igual que alcMisFirmas_ en alcance.js. */
   miFirma(fs, correo) {
-    const yo = String(correo || "").trim().toLowerCase(), c = (f) => String(f.correo || "").trim().toLowerCase();
-    const otros = (fs || []).map((f, i) => i).filter(i => !this.esSpacioAM(fs[i]));
-    const i = otros.find(k => yo && c(fs[k]) === yo);
-    if (i != null) return i;
-    if (otros.length === 1) return otros[0];
-    const sin = otros.find(k => !c(fs[k]));
-    return sin != null ? sin : -1;
+    const yo = String(correo || "").trim().toLowerCase(), otros = (fs || []).map((f, i) => i).filter(i => !this.esSpacioAM(fs[i]));
+    const mias = otros.filter(k => yo && String(fs[k].correo || "").trim().toLowerCase() === yo), mia = mias.find(k => !fs[k].firmado);
+    return mia != null ? mia : mias.length ? mias[0] : otros.length === 1 ? otros[0] : -1;
   }
   /* Pone solo la firma de quien entró. El contrato queda firmado cuando ya firmaron todos los propietarios. */
   firmarMia(pp, correo) {
@@ -9203,7 +9200,9 @@ class Component extends DCLogic {
         const fs = doc.firmantes || [];
         if (fs.length && fs.every(f => f.firma)) { duenoFirmo = true; fechaDoc = (doc.firmaSpacio && doc.firmaSpacio.ts) || fs[fs.length - 1].firma.ts; }
         if (!otros.length) fs.forEach(f => c.firmantes.push({ nombre: f.nombre, rol: "Propietario", correo: f.email, firmado: !!f.firma }));
-        otros.forEach(f => { const q = String(f.correo || "").trim().toLowerCase(); if (q && fs.some(x => x.firma && String(x.email || "").trim().toLowerCase() === q)) f.firmado = true; });
+        /* Una firma del documento vale por un solo propietario, aunque dos tengan el mismo correo. */
+        const puestas = fs.filter(x => x.firma).map(x => String(x.email || "").trim().toLowerCase());
+        otros.forEach(f => { const q = String(f.correo || "").trim().toLowerCase(), k = q ? puestas.indexOf(q) : -1; if (k >= 0) { puestas.splice(k, 1); f.firmado = true; } });
         if (doc.pdf_url && !c.pdf) c.pdf = doc.pdf_url;
       }
     } catch (e) {}
