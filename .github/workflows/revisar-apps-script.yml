@@ -12,7 +12,11 @@ on:
       - ".github/entrar-sin-cupo.js"
       - ".github/documentos-portal.js"
       - ".github/alcance.js"
+      - ".github/portal-propietario.js"
       - ".github/enlaces.js"
+      - ".github/hoja-segura.js"
+      - ".github/datos-llave.js"
+      - "assets/app/plantilla.html"
       - ".clasp.json"
 
 jobs:
@@ -46,6 +50,10 @@ jobs:
       - name: Qué ve cada sesión, el propietario solo lo suyo, sin sesión nada y el equipo todo (dobles)
         # 26-nov-2026: getAll y getStates devolvían todos los proyectos a cualquier sesión, también a la de un propietario.
         run: node .github/alcance.js apps-script
+
+      - name: Portal del propietario, lo que sube y firma queda guardado de verdad o la página lo dice (dobles)
+        # 27-dic-2026: el comprobante no se subía, las fotos se perdían al recargar y la firma se daba por hecha sin confirmarla.
+        run: node .github/portal-propietario.js
 
       - name: JSON y .clasp.json
         run: |
@@ -103,3 +111,6 @@ jobs:
       # Hub #488 · T2: la secretaria del Hub pide el código a Grow (op «acortar» de la puerta) para que salga con grow.spacioam.com.
       - name: "Enlaces cortos: mismo enlace mismo código, choques, «enlace» pública, «acortar» con sesión y por la secretaria (dobles)"
         run: node .github/enlaces.js apps-script
+      # Una sola forma de escribir en las hojas (agregarFila_ y ponerFilas_), y quién guardó lo dice el servidor.
+      - name: "Escribir en las hojas: cada texto se lee igual que se escribió y «por» lo pone el servidor (dobles)"
+        run: node .github/hoja-segura.js apps-script

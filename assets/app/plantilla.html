@@ -3696,6 +3696,7 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
       <p style="margin:0;font-size:13px;color:var(--fg-muted);line-height:1.7;text-wrap:pretty">Le mandamos un formulario corto, por pasos, con todo lo que necesitamos para redactar su contrato y crear su usuario: datos personales, propiedad, acceso, facturación y foto de su DPI. Puede dejarlo a medias y volver con el mismo enlace.</p>
       <div style="display:flex;flex-direction:column;gap:6px">
         <span class="t-eyebrow">Enlace del formulario</span>
+        <sc-if value="{{ pdAviso }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--color-attention-text);line-height:1.6">{{ pdAviso }}</span></sc-if>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input readonly="{{ true }}" value="{{ pdLink }}" sc-camel-on-focus="{{ pdSelLink }}" style="flex:1;min-width:0;padding:10px 12px;border:1px solid var(--divider);border-radius:14px;font-family:var(--font-sans);font-size:12px;color:var(--fg-muted);background:var(--bg-alt)">
           <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="secondary" size="sm" icon="copy" on-click="{{ copiarPdLink }}" hint-size="auto,36px">Copiar</x-import>
@@ -6229,16 +6230,32 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                       <div style="background:var(--color-error-tint);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--color-error);line-height:1.6"><strong>Alerta:</strong> {{ proy.depAlertaMsg }}</div>
                     </sc-if>
                     <sc-for list="{{ proy.depositos }}" as="dp" hint-placeholder-count="1">
-                      <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;border-bottom:1px solid var(--color-ink-08);padding-bottom:8px">
+                      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12.5px;border-bottom:1px solid var(--color-ink-08);padding-bottom:8px">
                         <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Icon" name="{{ dp.icon }}" size="{{ 15 }}" color="{{ dp.color }}" hint-size="15px,15px"></x-import>
                         <span>{{ dp.label }}</span>
-                        <span style="margin-left:auto;font-size:10.5px;color:var(--fg-muted)">{{ dp.comprobante }}</span>
+                        <span style="margin-left:auto;font-size:10.5px;color:var(--fg-muted)">{{ dp.estado }}</span>
+                        <sc-if value="{{ dp.puedeVer }}" hint-placeholder-val="{{ false }}">
+                          <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="text" size="sm" on-click="{{ dp.ver }}" hint-size="auto,36px">Ver</x-import>
+                        </sc-if>
+                        <sc-if value="{{ dp.porVerificar }}" hint-placeholder-val="{{ false }}">
+                          <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="secondary" size="sm" icon="check" on-click="{{ dp.verificar }}" hint-size="auto,36px">Verificar</x-import>
+                        </sc-if>
+                        <sc-if value="{{ dp.revisando }}" hint-placeholder-val="{{ false }}">
+                          <div style="flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                            <span style="flex:1 1 160px;font-size:12px;line-height:1.6;color:var(--fg)">{{ dp.pregunta }}</span>
+                            <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="primary" size="sm" icon="check" on-click="{{ dp.confirmar }}" hint-size="auto,36px">Sí, está bien</x-import>
+                            <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="text" size="sm" on-click="{{ dp.despues }}" hint-size="auto,36px">Todavía no</x-import>
+                          </div>
+                        </sc-if>
                       </div>
                     </sc-for>
                     <div style="display:flex;justify-content:space-between;font-size:12px;padding-top:2px">
                       <span style="color:var(--fg-muted)">Recibido / Total</span>
                       <span class="t-num">{{ proy.depTotal }} / {{ proy.presTotal }}</span>
                     </div>
+                    <sc-if value="{{ proy.depHayPorVer }}" hint-placeholder-val="{{ false }}">
+                      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--color-attention-text)"><span>Por verificar</span><span class="t-num">{{ proy.depPorVer }}</span></div>
+                    </sc-if>
                     <sc-if value="{{ proy.sinDeposito }}" hint-placeholder-val="{{ true }}">
                       <span style="font-size:11.5px;color:var(--fg-muted);line-height:1.6">El propietario sube su comprobante desde su portal. Cuentas de Spacio AM:</span>
                       <sc-for list="{{ cuentas }}" as="cu" hint-placeholder-count="2">
@@ -7194,6 +7211,14 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                         </sc-for>
                       </div>
                     </sc-if>
+                    <sc-if value="{{ inspNota }}" hint-placeholder-val="{{ false }}">
+                      <div role="status" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px;line-height:1.6;color:var(--color-attention-text)">
+                        <span style="flex:1 1 180px">{{ inspNota }}</span>
+                        <sc-if value="{{ inspFallo }}" hint-placeholder-val="{{ false }}">
+                          <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="secondary" size="sm" on-click="{{ inspReintentar }}" hint-size="auto,36px">Intentar otra vez</x-import>
+                        </sc-if>
+                      </div>
+                    </sc-if>
                     <label style="border:1px dashed var(--divider);border-radius:16px;padding:26px;text-align:center;font-size:13px;color:var(--fg-muted);cursor:pointer;display:block;line-height:1.7;transition:border-color 180ms cubic-bezier(0.22,0.61,0.36,1)" style-hover="border-color:var(--fg)">
                       Subir inspiración<br><span style="font-size:11px">Fotos de decoración, paletas, lugares — lo que sea que te guste</span>
                       <input type="file" accept="image/*" multiple="{{ true }}" sc-camel-on-change="{{ subirInspiracion }}" style="display:none">
@@ -7295,15 +7320,19 @@ body.grow-sanav [data-screen-label="Administrador"]{padding-bottom:calc(112px + 
                       <span style="font-size:11px;color:var(--fg-muted)">Pide los datos de depósito a hola@spacioam.com</span>
                     </sc-if>
                     <sc-for list="{{ dProy.depositos }}" as="dp" hint-placeholder-count="0">
-                      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-success)">
-                        <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Icon" name="check" size="{{ 14 }}" color="var(--color-success)" hint-size="14px,14px"></x-import>
-                        <span>Recibido · {{ dp.label }}</span>
+                      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:{{ dp.color }}">
+                        <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Icon" name="{{ dp.icon }}" size="{{ 14 }}" color="{{ dp.color }}" hint-size="14px,14px"></x-import>
+                        <span>{{ dp.estado }} · {{ dp.label }}</span>
                       </div>
                     </sc-for>
                     <div style="display:flex;gap:8px;align-items:center">
                       <input type="number" value="{{ depMonto }}" sc-camel-on-change="{{ onDepMonto }}" placeholder="Monto Q" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--divider);border-radius:10px;font-size:12px;text-align:right;font-family:var(--font-sans);background:var(--surface);color:var(--fg)">
-                      <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="accent" size="sm" icon="upload" on-click="{{ subirComprobante }}" hint-size="auto,36px">Subir</x-import>
+                      <x-import component-from-global-scope="SpacioAMDesignSystem_2c08fe.Button" variant="accent" size="sm" icon="upload" on-click="{{ elegirComprobante }}" disabled="{{ depSubiendo }}" hint-size="auto,36px">{{ depBoton }}</x-import>
+                      <input id="depArchivo" type="file" accept="application/pdf,image/*" aria-label="Comprobante del depósito" sc-camel-on-change="{{ subirComprobante }}" style="display:none">
                     </div>
+                    <sc-if value="{{ depError }}" hint-placeholder-val="{{ false }}">
+                      <span role="alert" style="font-size:12px;line-height:1.6;color:var(--color-error)">{{ depError }}</span>
+                    </sc-if>
                     <sc-if value="{{ dProy.depAlerta }}" hint-placeholder-val="{{ false }}">
                       <div style="background:var(--color-attention-tint);border-radius:10px;padding:10px 14px;font-size:11.5px;color:var(--color-attention-text);line-height:1.6">{{ dProy.depAlertaMsg }} El administrador ya fue notificado.</div>
                     </sc-if>
@@ -7961,12 +7990,36 @@ class Component extends DCLogic {
       this.guardarSesion(m);
     } else this.avisar("No se pudo crear la contraseña. Intenta de nuevo.");
   }
-  apiUpload(dataUrl, name, subfolder) {    // Sube un archivo (data URL/base64) a Drive vía uploadFile; devuelve la URL.
+  apiUpload(dataUrl, name, subfolder, extra) {    // Sube un archivo (data URL/base64) a Drive vía uploadFile; devuelve la URL.
     if (!dataUrl) return Promise.resolve(null);
     const mime = (String(dataUrl).match(/^data:([^;]+)/) || [])[1] || "image/png";
-    return this.api("uploadFile", { b64: dataUrl, name: name, mime: mime, subfolder: subfolder || "" })
+    return this.api("uploadFile", { b64: dataUrl, name: name, mime: mime, subfolder: subfolder || "", ...(extra || {}) }, 90000)
       .then((r) => (r && r.url) || null)
-      .catch((e) => { console.warn("uploadFile", e); return null; });
+      .catch((e) => { console.warn("uploadFile", e); this.__subidaError = (e && e.message) || ""; return null; });
+  }
+  /* Quién firma por Spacio AM: el nombre exacto o un correo de la empresa (igual que alcEsSpacio_ en alcance.js). El rol no lo dice. */
+  esSpacioAM(f) { return String((f && f.nombre) || "").trim().replace(/\s+/g, " ").toLowerCase() === "spacio am" || /@spacioam\.com$/i.test(String((f && f.correo) || "").trim()); }
+  /* Cuál de los firmantes es quien entró: por su correo; si no, el único propietario o el primero sin correo. −1: ninguno (alcMiFirma_). */
+  miFirma(fs, correo) {
+    const yo = String(correo || "").trim().toLowerCase(), c = (f) => String(f.correo || "").trim().toLowerCase();
+    const otros = (fs || []).map((f, i) => i).filter(i => !this.esSpacioAM(fs[i]));
+    const i = otros.find(k => yo && c(fs[k]) === yo);
+    if (i != null) return i;
+    if (otros.length === 1) return otros[0];
+    const sin = otros.find(k => !c(fs[k]));
+    return sin != null ? sin : -1;
+  }
+  /* Pone solo la firma de quien entró. El contrato queda firmado cuando ya firmaron todos los propietarios. */
+  firmarMia(pp, correo) {
+    const c = pp.contrato, i = this.miFirma(c.firmantes, correo);
+    if (i < 0) return pp;
+    c.firmantes[i].firmado = true;
+    if (!c.firmantes.every(f => f.firmado || this.esSpacioAM(f))) return pp;
+    c.firmantes = c.firmantes.map(f => ({ ...f, firmado: true }));
+    c.estado = "firmado";
+    c.fechaFirma = new Date().toISOString().slice(0, 10);
+    c.pdf = "contrato-" + pp.id + ".pdf";
+    return pp;
   }
   /* DPI, acta y patente del cliente: privados en Drive. El servidor los entrega solo al equipo con sesión (verDoc). */
   verDocCliente(url) {
@@ -7985,7 +8038,7 @@ class Component extends DCLogic {
   persistirFirma(proj, firma, subfolder) {
     // Sube la imagen de firma (si hay) y crea la fila en 14_FIRMAS + marca 13_CONTRATOS firmado.
     if (!proj) return;
-    const fr = (proj.contrato && proj.contrato.firmantes && proj.contrato.firmantes[0]) || {};
+    const fs = (proj.contrato && proj.contrato.firmantes) || [], fr = fs[this.miFirma(fs, this.state.uEmail)] || fs[0] || {};
     const doIt = (firmaUrl) => {
       this.apiSync("update", { sheet: "01_PROYECTOS", id: proj.id, data: { etapa: proj.etapa } });
       this.api("list", { sheet: "13_CONTRATOS" }).then((r) => {
@@ -8257,17 +8310,20 @@ class Component extends DCLogic {
   }
   b64u(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   unb64u(s) { s = String(s || "").replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return decodeURIComponent(escape(atob(s))); }
-  /* ¿La llave del enlace ya está en la nube? Si no, se pide guardar y se vuelve a revisar en 4 s. */
-  tokVerificar(pid, tok) {
-    this.__tokCheck = this.__tokCheck || {};
-    const key = pid + "|" + tok; if (this.__tokCheck[key]) return; this.__tokCheck[key] = true;
-    const otraVez = (ms) => setTimeout(() => { delete this.__tokCheck[key]; this.setState({}); }, ms);
-    this.api("getStates", { ids: [pid] }).then(r => {
-      const e = ((r && r.estados) || []).find(x => String(x.proyecto_id) === String(pid));
-      let j = null; try { j = JSON.parse(String((e && e.json) || "null").replace(/^~/, "")); } catch (x) {}
-      if (j && j.datosToken === tok) { (this.__tokNube = this.__tokNube || {})[pid] = tok; this.setState({}); return; }
-      this.programarGuardado(pid); otraVez(4000);
-    }).catch(() => otraVez(6000));
+  /* La llave del enlace la crea y la guarda el servidor (datosLlaveDe_). El enlace se muestra cuando ya llegó; si falla,
+     se vuelve a pedir mientras la ventana siga abierta. */
+  pedirLlave(pid) {
+    const de = () => (this.state.proyectos || []).find(x => x.id === pid) || {}, nube = this.__tokNube = this.__tokNube || {};
+    if (this.state.demo) { if (!de().datosToken) this.upProy(pid, pp => { pp.datosToken = "demo" + String(pid).toLowerCase().replace(/[^a-z0-9]/g, ""); return pp; }); nube[pid] = de().datosToken; this.setState({}); return; }
+    this.api("datosLlave", { proyecto_id: pid }).then(r => {
+      if (!r || !r.llave) throw new Error("sin llave");
+      nube[pid] = r.llave;
+      if (r.nueva && de().datosSolicitado) this.setState({ pdAviso: "El enlace que le mandaste antes ya no sirve. Envíale este." });
+      if (de().datosToken !== r.llave) this.upProy(pid, pp => { pp.datosToken = r.llave; return pp; }); else this.setState({});
+    }).catch(e => {
+      console.warn("datosLlave", e); this.programarGuardado(pid);
+      setTimeout(() => { if (this.state.modal === "pedirDatos") this.pedirLlave(pid); }, 5000);
+    });
   }
   datosLink(p, dueno) {
     if (!p || !p.datosToken) return "";
@@ -8329,6 +8385,8 @@ class Component extends DCLogic {
       return { dc };
     });
   }
+  /* Lo que el servidor le explica al cliente (enlace viejo, tipo de archivo, tope del día); lo demás, el aviso de siempre. */
+  dcMotivo(m) { return /^(Este enlace|Solo se puede|El archivo pesa|Hoy ya se)/.test(String(m || "")) ? m : ""; }
   /* Fotos del DPI: se reducen a 1600 px antes de subir; en señal floja sube en segundos. */
   dcSubirDoc(k, file) {
     if (!file) return;
@@ -8351,10 +8409,10 @@ class Component extends DCLogic {
       fr.onerror = () => res(null);
       fr.readAsDataURL(file);
     });
-    leer.then(data => this.apiUpload(data, k + " · " + (file.name || "documento"), "Propiedades/" + (ctx.proyecto || ctx.pid) + "/00 Datos del cliente"))
+    leer.then(data => this.apiUpload(data, k + " · " + (file.name || "documento"), "Propiedades/" + (ctx.proyecto || ctx.pid) + "/00 Datos del cliente", { proyecto_id: ctx.pid, k: ctx.k }))
       .then(url => {
         this.setState(st => ({ dcSubiendo: { ...(st.dcSubiendo || {}), [k]: false } }));
-        if (!url) { this.avisar("No pudimos subir el archivo. Intenta de nuevo o sigue sin él: te lo pedimos después."); return; }
+        if (!url) { this.avisar(this.dcMotivo(this.__subidaError) || "No pudimos subir el archivo. Intenta de nuevo o sigue sin él: te lo pedimos después."); return; }
         this.dcSet(k, url);
       });
   }
@@ -8370,11 +8428,11 @@ class Component extends DCLogic {
       this.setState({ dcEnviando: false, dcEnviado: true, dcVersion: (r && r.version) || (this.state.dcVersion || 0) + 1 });
       window.scrollTo(0, 0);
       const quien = dc.tipo === "empresa" ? (dc.empresa + " · " + dc.nombre) : dc.nombre;
-      this.api("notify", { to: "hola@spacioam.com", subject: "Datos recibidos · " + (ctx.proyecto || ctx.pid),
+      this.api("notify", { proyecto_id: ctx.pid, k: ctx.k, to: "hola@spacioam.com", subject: "Datos recibidos · " + (ctx.proyecto || ctx.pid),
         body: quien + " completó sus datos para el contrato de " + (ctx.proyecto || "") + ".\nYa están en el proyecto, en Resumen → Datos del cliente." }).catch(() => {});
-    }).catch(() => {
+    }).catch((e) => {
       this.setState({ dcEnviando: false });
-      this.avisar("No pudimos enviar tus datos. Revisa tu conexión e intenta de nuevo; lo que escribiste sigue guardado.");
+      this.avisar(this.dcMotivo(e && e.message) || "No pudimos enviar tus datos. Revisa tu conexión e intenta de nuevo; lo que escribiste sigue guardado.");
     });
   }
   avisar(msg) {
@@ -8920,6 +8978,8 @@ class Component extends DCLogic {
         }
         this.__guardando[pid] = false;
         this.__saveAviso = false;
+        const firmo = tocadas.has("contrato") && (this.__firmaPend || {})[pid];
+        if (firmo) { delete this.__firmaPend[pid]; firmo(); }
         if (p.datosToken) (this.__tokNube = this.__tokNube || {})[pid] = p.datosToken;
         if (r && r.actualizado) this.__since = r.actualizado;
         this.setState(st => ({ apiEstado: "ok", guardadoEstado: Object.keys(this.__dirty).some(k => this.__dirty[k].size) ? "pendiente" : "ok", guardadoHora: Date.now(),
@@ -8928,6 +8988,14 @@ class Component extends DCLogic {
       .catch(e => {
         this.__guardando[pid] = false;
         console.warn("saveState", e);
+        const noFirma = String((e && e.message) || "").match(/Tu firma no quedó.*/);
+        if (noFirma) {   // el servidor no la guardó: el contrato vuelve a como está en la nube y lo demás se guarda
+          tocadas.delete("contrato"); this.__dirty[pid] = new Set([...tocadas, ...(this.__dirty[pid] || [])]); this.__dirty[pid].delete("contrato");
+          if ((this.__firmaPend || {})[pid]) { delete this.__firmaPend[pid]; this.avisar(noFirma[0]); }
+          this.api("getStates", { ids: [pid] }).then(r => { const x = ((r && r.estados) || [])[0], j = JSON.parse(String((x && x.json) || "null").replace(/^~/, "")); if (j) this.setState(st => ({ proyectos: st.proyectos.map(y => y.id === pid ? { ...y, contrato: j.contrato } : y) })); })
+            .catch(() => {}).then(() => { if (this.__dirty[pid].size) this.programarGuardado(pid); else this.setState({ guardadoEstado: "ok" }); });
+          return;
+        }
         /* El motivo se dice una sola vez: si no, «Guardando…» se queda ahí sin explicación. */
         if (!this.__saveAviso) { this.__saveAviso = true; this.avisar("No se pudo guardar en la nube: " + ((e && e.message) || "sin conexión") + ". Se sigue intentando; nada se pierde."); }
         this.__dirty[pid] = new Set([...tocadas, ...(this.__dirty[pid] || [])]);
@@ -9029,6 +9097,8 @@ class Component extends DCLogic {
   }
   detenerSondeo() { clearInterval(this.__poll); this.__poll = null; }
   sondear() {
+    /* Al cambiar un contrato (una firma, uno nuevo), la página lo refleja. Va aquí porque Docs carga después de la página. */
+    if (!this.__docsWired && window.Docs && window.Docs.onChange) { this.__docsWired = true; window.Docs.onChange(() => setTimeout(() => this.setState({ docsTick: Date.now() }), 0)); }
     if (!this.state.rol || this.state.demo || this.__sondeando || document.visibilityState === "hidden") return;
     this.__sondeando = true;
     this.api("getStates", { since: this.__since || "" }, 15000)
@@ -9119,7 +9189,7 @@ class Component extends DCLogic {
   contratoConsolidado(p) {
     const c = JSON.parse(JSON.stringify(p.contrato || { estado: "—", firmantes: [] }));
     c.firmantes = c.firmantes || [];
-    const esSpacio = (f) => /spacio|host|administrador/i.test((f.rol || "") + " " + (f.nombre || "")) || /@spacioam\.com$/i.test(f.correo || "");
+    const esSpacio = (f) => this.esSpacioAM(f);
     const otros = c.firmantes.filter(f => !esSpacio(f));
     let duenoFirmo = otros.length > 0 && otros.every(f => f.firmado);
     let fechaDoc = null;
@@ -9127,12 +9197,13 @@ class Component extends DCLogic {
       const docs = (typeof window !== "undefined" && window.Docs) ? window.Docs.all() : [];
       const dueno = ((this.state.db && this.state.db.DUENOS) || []).find(d => d.id === p.duenoId);
       const correoDueno = String((dueno && dueno.email) || p.email || "").toLowerCase();
-      const doc = docs.find(d => d.categoria === "Co-hosting" && (d.estado === "firmado" || d.estado === "parcial") &&
-        ((correoDueno && (d.firmantes || []).some(f => String(f.email || "").toLowerCase() === correoDueno)) || (d.proyecto_id && String(d.proyecto_id) === String(p.id))));
+      const doc = docs.find(d => d.categoria === "Co-hosting" && (d.estado === "firmado" || d.estado === "parcial") && (!d.proyectoId || String(d.proyectoId) === String(p.id)) &&
+        ((correoDueno && (d.firmantes || []).some(f => String(f.email || "").toLowerCase() === correoDueno)) || (d.proyectoId && String(d.proyectoId) === String(p.id))));
       if (doc) {
         const fs = doc.firmantes || [];
         if (fs.length && fs.every(f => f.firma)) { duenoFirmo = true; fechaDoc = (doc.firmaSpacio && doc.firmaSpacio.ts) || fs[fs.length - 1].firma.ts; }
         if (!otros.length) fs.forEach(f => c.firmantes.push({ nombre: f.nombre, rol: "Propietario", correo: f.email, firmado: !!f.firma }));
+        otros.forEach(f => { const q = String(f.correo || "").trim().toLowerCase(); if (q && fs.some(x => x.firma && String(x.email || "").trim().toLowerCase() === q)) f.firmado = true; });
         if (doc.pdf_url && !c.pdf) c.pdf = doc.pdf_url;
       }
     } catch (e) {}
@@ -9144,11 +9215,14 @@ class Component extends DCLogic {
       if (!c.fechaFirma) { const d = fechaDoc ? new Date(fechaDoc) : new Date(); c.fechaFirma = d.toLocaleDateString("es-GT", { day: "2-digit", month: "2-digit", year: "numeric" }); }
       /* Se persiste una sola vez para que el Sheet también quede en Firmado. */
       if (!this.__ctFix) this.__ctFix = {};
-      if (!this.__ctFix[p.id] && p.contrato && p.contrato.estado !== "firmado" && this.state.rol && !this.state.demo) {
+      if (!this.__ctFix[p.id] && p.contrato && p.contrato.estado !== "firmado" && this.state.rol && !this.state.demo &&
+        (this.state.rol !== "dueno" || (["enviado", "pendiente"].includes(p.contrato.estado) && this.miFirma(p.contrato.firmantes, this.state.uEmail) >= 0))) {
         this.__ctFix[p.id] = true;
         setTimeout(() => this.upProy(p.id, pp => { pp.contrato = c; return pp; }), 0);
       }
     }
+    const faltan = c.firmantes.filter(f => !esSpacio(f) && !f.firmado);
+    c.falta = c.estado !== "firmado" && c.estado !== "anulado" && faltan.length && c.firmantes.some(f => !esSpacio(f) && f.firmado) ? faltan.map(f => f.nombre || "otro propietario").join(" y ") : "";
     return c;
   }
   /* Checklist de lanzamiento: lo que se hace para publicar el anuncio. */
@@ -9890,13 +9964,20 @@ class Component extends DCLogic {
       out.presYaEnviado = pr.estado === "enviado" || pr.estado === "aprobado";
       out.presFarol = pr.estado === "aprobado" ? "success" : pr.estado === "enviado" ? "attention" : pr.confirmado ? "success" : "pending";
       const deps = pr.depositos || (pr.deposito ? [pr.deposito] : []);
-      out.depositos = deps.map(d => ({ label: this.q(d.monto) + " · " + d.fecha, comprobante: d.comprobante || "comprobante.pdf",
+      const verificaDep = ["admin", "admin2"].includes(this.state.rol);
+      /* «Verificar» abre el comprobante y pregunta: el equipo confirma con el archivo a la vista. Solo lo verificado cuenta como recibido. */
+      const rev = (i) => p.id + "|" + i;
+      out.depositos = deps.map((d, i) => ({ porVerificar: verificaDep && !d.verificado && this.state.depRev !== rev(i), revisando: verificaDep && !d.verificado && this.state.depRev === rev(i),
+        verificar: () => { if (d.url) this.verDocCliente(d.url); this.setState({ depRev: rev(i) }); },
+        pregunta: d.url ? "¿El comprobante dice " + this.q(d.monto) + "?" : "Este depósito no tiene archivo. ¿Ya viste " + this.q(d.monto) + " en el banco?",
+        confirmar: () => this.upProy(p.id, pp => { const x = (pp.presupuesto.depositos || [])[i] || pp.presupuesto.deposito; if (x) x.verificado = true; return pp; }), despues: () => this.setState({ depRev: null }),
+        puedeVer: verificaDep && !!d.url, ver: () => this.verDocCliente(d.url), label: this.q(d.monto) + " · " + d.fecha, estado: d.verificado ? "Recibido" : "Por verificar",
         icon: d.verificado ? "check" : "clock", color: d.verificado ? "var(--color-success)" : "var(--color-attention-text)" }));
-      const depTot = deps.reduce((s, d) => s + (d.monto || 0), 0);
-      out.depTotal = this.q(depTot);
+      const depTot = deps.filter(d => d.verificado).reduce((s, d) => s + (d.monto || 0), 0), depVer = deps.filter(d => !d.verificado).reduce((s, d) => s + (d.monto || 0), 0);
+      out.depTotal = this.q(depTot); out.depPorVer = this.q(depVer); out.depHayPorVer = deps.some(d => !d.verificado);
       out.hayDeposito = deps.length > 0; out.sinDeposito = deps.length === 0;
       const dif = Math.abs(depTot - total);
-      out.depAlerta = deps.length > 0 && dif > 1;
+      out.depAlerta = deps.length > 0 && dif > 1 && !out.depHayPorVer;   // con uno por verificar todavía no se sabe
       out.depAlertaMsg = depTot < total ? "El depósito recibido (" + this.q(depTot) + ") es menor al total (" + this.q(total) + "). Faltan " + this.q(total - depTot) + "." : "El depósito recibido (" + this.q(depTot) + ") excede el total (" + this.q(total) + ") por " + this.q(depTot - total) + ".";
       // #3 presupuesto por rol: admin2 lo ve pero no lo edita salvo que el principal lo habilite
       const esSec = this.state.rol === "admin2";
@@ -10012,7 +10093,7 @@ class Component extends DCLogic {
     } else {
       out.presCats = []; out.presResumen = []; out.presTotal = "—"; out.presTotalN = 0; out.compRows = [];
       out.compradoQ = "—"; out.pendienteQ = "—"; out.avanceHelp = ""; out.invertidoQ = "Q 0"; out.diferenciaQ = "—";
-      out.hayDeposito = false; out.sinDeposito = true; out.depositos = []; out.depTotal = "Q 0"; out.depAlerta = false; out.depAlertaMsg = "";
+      out.hayDeposito = false; out.sinDeposito = true; out.depositos = []; out.depTotal = "Q 0"; out.depHayPorVer = false; out.depPorVer = "Q 0"; out.depAlerta = false; out.depAlertaMsg = "";
       out.cfgMob = true; out.cfgFeePct = 10; out.cfgDis = false; out.cfgDisQ = 0; out.cfgFotos = 0;
       out.presEstadoLabel = ""; out.presFarol = "pending"; out.presYaEnviado = false;
       out.pendientesItems = []; out.cntRecibido = "0"; out.cntProgramado = "0"; out.cntPendiente = "0"; out.avancePct = "0%";
@@ -10040,7 +10121,7 @@ class Component extends DCLogic {
     }));
     // contrato
     const c = this.contratoConsolidado(p);
-    out.ctEstado = c.estado === "firmado" ? "Firmado" : c.estado === "leido" ? "Leído · sin firmar" : c.estado === "enviado" ? "Enviado a firma" : c.estado === "anulado" ? "Anulado" : c.estado === "pendiente" ? "Pendiente" : c.estado;
+    out.ctEstado = c.falta ? "Falta la firma de " + c.falta : c.estado === "firmado" ? "Firmado" : c.estado === "leido" ? "Leído · sin firmar" : c.estado === "enviado" ? "Enviado a firma" : c.estado === "anulado" ? "Anulado" : c.estado === "pendiente" ? "Pendiente" : c.estado;
     out.ctFarol = c.estado === "firmado" ? "success" : c.estado === "leido" ? "info" : c.estado === "enviado" ? "info" : c.estado === "anulado" ? "error" : "attention";
     out.ctEnviado = c.estado === "enviado" || c.estado === "leido";
     out.ctAnulable = ["enviado", "leido", "pendiente"].includes(c.estado);
@@ -10221,7 +10302,7 @@ class Component extends DCLogic {
        se pueden marcar a mano: muchas veces la visita o la reunión ya pasaron antes de
        crear el proyecto. Lo manual gana sobre lo automático, en los dos sentidos. */
     const prAct = this.presActivoDe(p);
-    const depsRecibido = ((prAct && (prAct.depositos || (prAct.deposito ? [prAct.deposito] : []))) || []);
+    const depsRecibido = ((prAct && (prAct.depositos || (prAct.deposito ? [prAct.deposito] : []))) || []).filter(d => d.verificado);
     const autoDe = (t) => {
       const n = (t.nombre || "").toLowerCase(), e = t.etapa;
       if (e === "reunion" || /reuni[oó]n/.test(n)) return { hecho: !!(p.reunion && p.reunion.fecha), label: "Reunión agendada en Grow" };
@@ -10337,7 +10418,7 @@ class Component extends DCLogic {
         addTarea: () => { const t = ((this.state.ganttAddEtapa || {})[eid] || "").trim(); if (!t) { this.avisar("Escribe el nombre de la tarea."); return; } this.upProy(p.id, pp => { pp.tareasExtra = [...(pp.tareasExtra || []), { etapa: eid, nombre: t, resp: (pp.etapaResp || {})[eid] || "alejandra", equipo: false, dias: 2 }]; return pp; }); this.setState(st => ({ ganttAddEtapa: { ...st.ganttAddEtapa, [eid]: "" } })); this.avisar("Tarea agregada a " + this.etapaDe(eid).nombre + "."); } };
     });
     const msRaw = [
-      { nombre: "Depósito recibido", fecha: pr && pr.depositos && pr.depositos[0] ? pr.depositos[0].fecha : "por definir", cumplido: !!(pr && pr.depositos && pr.depositos.length) },
+      { nombre: "Depósito recibido", fecha: depsRecibido[0] ? depsRecibido[0].fecha : "por definir", cumplido: depsRecibido.length > 0 },
       { nombre: "Contrato firmado", fecha: c.fechaFirma || "por definir", cumplido: c.estado === "firmado" },
       { nombre: "Montaje final", fecha: "según Gantt", cumplido: ["fotos", "lanzamiento", "revision"].includes(p.etapa) },
       { nombre: "Lanzamiento", fecha: (p.gantt || []).find(g => /Airbnb/.test(g.hito)) ? (p.gantt.find(g => /Airbnb/.test(g.hito)).fecha) : "por definir", cumplido: ["lanzamiento", "revision"].includes(p.etapa) }
@@ -11103,7 +11184,7 @@ class Component extends DCLogic {
         const deps = pr.depositos || (pr.deposito ? [pr.deposito] : []);
         const bp = this.buildProy(p);
         const depTot = deps.reduce((a, d) => a + (d.monto || 0), 0);
-        if (deps.length && Math.abs(depTot - bp.presTotalN) > 1) alertas.push({ texto: "Depósito no cuadra con el total", proyecto: p.nombre + " · " + dNom, color: "var(--color-error)", abrir: () => this.setState({ adminTab: "embudo", proyId: p.id, projTab: "presupuesto" }) });
+        if (deps.length && deps.every(d => d.verificado) && Math.abs(depTot - bp.presTotalN) > 1) alertas.push({ texto: "Depósito no cuadra con el total", proyecto: p.nombre + " · " + dNom, color: "var(--color-error)", abrir: () => this.setState({ adminTab: "embudo", proyId: p.id, projTab: "presupuesto" }) });
       }
       (p.facturas || []).forEach(f => { if (f.tipo === "foto") alertas.push({ texto: "Factura " + f.num + " en foto — falta PDF", proyecto: p.nombre, color: "var(--color-attention-text)", abrir: () => this.setState({ adminTab: "embudo", proyId: p.id, projTab: "ejecucion" }) }); });
     });
@@ -11447,17 +11528,15 @@ class Component extends DCLogic {
     vals.modalPedirDatos = s.modal === "pedirDatos";
     vals.abrirPedirDatos = () => {
       if (!pSel) return;
-      if (!pSel.datosToken) this.upProy(pSel.id, pp => { pp.datosToken = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); return pp; });
-      this.setState({ modal: "pedirDatos", pdCorreo: (dnPd && dnPd.email) || pSel.email || "" });
+      this.setState({ modal: "pedirDatos", pdAviso: "", pdCorreo: (dnPd && dnPd.email) || pSel.email || "" }, () => this.pedirLlave(pSel.id));
     };
-    /* El enlace solo se muestra cuando su llave ya está guardada en la nube: si no, el servidor rechaza el formulario
-       del cliente («No pudimos enviar tus datos»). Pasó el 9-nov con Amalfi 808: la llave quedó solo en la pantalla. */
+    /* El enlace solo se muestra cuando su llave ya está guardada en el servidor (pedirLlave). */
     const pdTok = pSel && pSel.datosToken, pdOk = !!pdTok && (this.__tokNube || {})[pSel.id] === pdTok;
     /* Enlace corto (Hub #488): grow.spacioam.com/<código>. Mientras se pide, «Preparando el enlace…»; si falla, el largo. */
     const pdLargo = pdOk ? this.datosLink(pSel, dnPd) : "";
     vals.pdLinkReal = pdLargo && s.modal === "pedirDatos" ? this.enlaceCorto(pSel, pdLargo) : "";
-    vals.pdLink = vals.pdLinkReal || (pdLargo ? "Preparando el enlace…" : pdTok ? "Guardando el enlace, un momento…" : "");
-    if (s.modal === "pedirDatos" && pdTok && !pdOk) this.tokVerificar(pSel.id, pdTok);
+    vals.pdLink = vals.pdLinkReal || (pdLargo ? "Preparando el enlace…" : "Guardando el enlace, un momento…");
+    vals.pdAviso = s.pdAviso || "";
     vals.pdCorreo = s.pdCorreo || "";
     vals.onPdCorreo = (v) => this.setState({ pdCorreo: v && v.target ? v.target.value : v });
     vals.pdSelLink = (ev) => { try { ev.target.select(); } catch (e) {} };
@@ -13598,7 +13677,8 @@ class Component extends DCLogic {
     vals.dHayPres = !!(pDue && pDue.presupuesto && pDue.presupuesto.estado !== "borrador");
     vals.dSinPres = !vals.dHayPres;
     vals.dPresEnviado = !!(pDue && pDue.presupuesto && pDue.presupuesto.estado === "enviado");
-    vals.dPuedeFirmar = !!(pDue && pDue.contrato && pDue.contrato.estado !== "firmado" && pDue.contrato.firmantes.length > 0 && !pDue.contrato.firmantes[0].firmado);
+    const ctFs = (pDue && pDue.contrato && pDue.contrato.firmantes) || [], ctMio = ctFs[this.miFirma(ctFs, s.uEmail)];
+    vals.dPuedeFirmar = !!(ctMio && !ctMio.firmado && ["enviado", "pendiente"].includes(pDue.contrato.estado));
     /* El aviso de firma sale del registro real de contratos (la hoja
        compartida), no del modelo de demostración. */
     const miCorreo = String(s.uEmail || "").trim().toLowerCase();
@@ -13643,14 +13723,30 @@ class Component extends DCLogic {
       const files = [...((ev && ev.target && ev.target.files) || [])];
       if (ev && ev.target) ev.target.value = "";
       if (!files.length || !pDue) return;
-      this.comprimirFotos(files).then(srcs => {
-        this.upProy(pDue.id, pp => { pp.brief = { ...(pp.brief || {}), fotos: [...((pp.brief || {}).fotos || []), ...srcs] }; return pp; });
-        this.encolar(pDue.id, "", "Inspiración del propietario", srcs);
-        this.avisar(srcs.length + (srcs.length === 1 ? " imagen" : " imágenes") + " guardadas. El equipo de diseño ya las ve.");
-      });
+      if (insp && insp.va) { this.avisar("Espera a que terminen de subir las anteriores."); return; }
+      this.comprimirFotos(files).then(srcs => subirFotos(((insp && insp.fallas) || []).concat(srcs)));
     };
+    /* Una por una: cada foto entra al proyecto con su dirección de Drive, ya guardada. La que no sube espera otro intento. */
+    const insp = s.insp && pDue && s.insp.pid === pDue.id ? s.insp : null;
+    const subirFotos = async (srcs) => {
+      const quedan = [], carpeta = ["Visitas", pDue.edificio || pDue.nombre || pDue.id, "General"].join("/");
+      for (let i = 0; i < srcs.length; i++) {
+        this.setState({ insp: { pid: pDue.id, va: i + 1, de: srcs.length, fallas: [] } });
+        const url = await this.apiUpload(srcs[i], "[Inspiración del propietario] " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "-" + Math.random().toString(36).slice(2, 6) + ".jpg", carpeta);
+        if (!url) { quedan.push(srcs[i]); continue; }
+        this.upProy(pDue.id, pp => { pp.brief = { ...(pp.brief || {}), fotos: [...((pp.brief || {}).fotos || []), url] }; return pp; });
+      }
+      const n = srcs.length - quedan.length;
+      this.setState({ insp: quedan.length ? { pid: pDue.id, va: 0, de: 0, fallas: quedan } : null });
+      if (n) this.avisar(n + (n === 1 ? " imagen guardada." : " imágenes guardadas.") + (quedan.length ? " " + quedan.length + " no subieron." : " El equipo de diseño ya las ve."));
+      else this.avisar("Las imágenes no subieron. Revisa tu conexión e intenta otra vez.");
+    };
+    vals.inspFallo = !!(insp && insp.fallas.length);
+    vals.inspNota = !insp ? "" : insp.va ? "Subiendo " + insp.va + " de " + insp.de + "…" : insp.fallas.length + (insp.fallas.length === 1 ? " imagen no subió." : " imágenes no subieron.") + " Si sales de esta página, tendrás que elegirlas otra vez.";
+    vals.inspReintentar = () => { if (insp) subirFotos(insp.fallas); };
     vals.enviarBrief = () => {
       if (!pDue) return;
+      if (insp && insp.va) { this.avisar("Espera a que terminen de subir tus fotos."); return; }
       const t = String(vals.briefTexto || "").trim();
       if (!t && !vals.briefFotos.length) { this.avisar("Escríbenos algo o sube una imagen que te inspire."); return; }
       this.upProy(pDue.id, pp => { pp.brief = { ...(pp.brief || {}), texto: t, enviado: new Date().toISOString() }; return pp; });
@@ -13666,40 +13762,61 @@ class Component extends DCLogic {
     vals.solicitarCambios = () => this.avisar("Le contamos al equipo. Te escribimos con la propuesta ajustada.");
     vals.depMonto = s.depMonto;
     vals.onDepMonto = (ev) => this.setState({ depMonto: ev.target.value });
-    vals.subirComprobante = () => {
-      if (!pDue) return;
-      const monto = +this.state.depMonto || 0;
-      if (!monto) { this.avisar("Ingresa el monto del depósito."); return; }
+    const dep = pDue && s.dep && s.dep.pid === pDue.id ? s.dep : {};
+    vals.depSubiendo = !!dep.subiendo; vals.depError = dep.error || ""; vals.depBoton = dep.subiendo ? "Subiendo…" : "Subir comprobante";
+    /* Primero el monto y luego el archivo; el depósito se agrega solo cuando el comprobante ya está guardado. */
+    vals.elegirComprobante = () => {
+      if (!pDue || dep.subiendo) return;
+      if (!(+this.state.depMonto > 0)) { this.avisar("Ingresa el monto del depósito."); return; }
+      if (((pDue.presupuesto || {}).depositos || []).length >= 20) { this.avisar("Este presupuesto ya tiene 20 comprobantes. Escríbele a Spacio AM."); return; }
+      const el = document.getElementById("depArchivo"); if (el) el.click();
+    };
+    vals.subirComprobante = async (ev) => {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0], monto = +this.state.depMonto || 0;
+      if (ev && ev.target) ev.target.value = "";
+      if (!file || !pDue || !(monto > 0)) return;
+      const falla = (error) => this.setState({ dep: { pid: pDue.id, error } });
+      const pdf = /pdf$/i.test(file.type || file.name || "");
+      if (pdf && file.size > 8 * 1024 * 1024) { falla("El archivo pesa demasiado. Sube uno de menos de 8 MB."); return; }
+      this.setState({ dep: { pid: pDue.id, subiendo: true } });
+      const data = pdf ? await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(file); }) : (await this.comprimirFotos([file]))[0];
+      const ext = pdf ? "pdf" : (String(data || "").match(/^data:(?:application|image)\/(pdf|png|webp|heic)/) || [])[1] || "jpg";
+      this.__subidaError = "";
+      const url = await this.apiUpload(data, "Comprobante " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "-" + Math.random().toString(36).slice(2, 6) + "." + ext,
+        "Propiedades/" + (pDue.edificio || "") + "/" + (pDue.apto || "") + "/06 Comprobantes", { proyecto_id: pDue.id });
+      if (!url) { falla("El comprobante no se guardó. " + (this.dcMotivo(String(this.__subidaError || "").replace(/^Error: /, "")) || "Revisa tu conexión e intenta otra vez.")); return; }
+      this.setState({ dep: null });
       const totalN = vals.dProy.presTotalN || 0;
       this.upProy(pDue.id, pp => {
         if (!pp.presupuesto.depositos) pp.presupuesto.depositos = [];
-        pp.presupuesto.depositos.push({ fecha: new Date().toISOString().slice(0, 10), monto, comprobante: "comprobante-" + (pp.presupuesto.depositos.length + 1) + ".pdf", verificado: true });
+        pp.presupuesto.depositos.push({ fecha: new Date().toISOString().slice(0, 10), monto, comprobante: "comprobante-" + (pp.presupuesto.depositos.length + 1) + "." + ext, url, verificado: false });
         return pp;
       });
       this.setState({ depMonto: "" });
       const recibido = (pDue.presupuesto.depositos || []).reduce((a, d) => a + d.monto, 0) + monto;
-      if (Math.abs(recibido - totalN) <= 1) this.avisar("Comprobante recibido y verificado. Te enviamos el formulario de datos fiscales por correo.");
-      else if (recibido < totalN) this.avisar("Comprobante recibido. Aún falta " + this.q(totalN - recibido) + " para completar el total.");
-      else this.avisar("Comprobante recibido. El monto excede el total; avisamos al administrador para revisión.");
+      if (Math.abs(recibido - totalN) <= 1) this.avisar("Comprobante guardado. Cuando el equipo lo verifique, el total queda completo.");
+      else if (recibido < totalN) this.avisar("Comprobante guardado; el equipo lo verifica. Con este, faltan " + this.q(totalN - recibido) + " para el total.");
+      else this.avisar("Comprobante guardado; el equipo lo verifica. Con este, la suma pasa del total.");
     };
     vals.fis = s.fis;
     vals.fisH = {};
     Object.keys(s.fis).forEach(k => { vals.fisH[k] = (v) => this.setState(st => ({ fis: { ...st.fis, [k]: v } })); });
     vals.guardarFiscales = () => this.avisar("Datos fiscales guardados para tu facturación.");
     vals.abrirFirma = () => this.setState({ modal: "firma", mf: { ...s.mf, modoFirma: "escribir", firmaNombre: "" } });
-    vals.firmanteActual = pDue && pDue.contrato.firmantes.length ? pDue.contrato.firmantes[0].nombre + " · " + pDue.contrato.firmantes[0].rol : "";
+    vals.firmanteActual = ctMio ? ctMio.nombre + " · " + ctMio.rol : "";
     vals.mfFirmaPreview = (s.mf.modoFirma === "subir" ? "" : s.mf.firmaNombre) || " ";
     vals.confirmarFirma = () => {
-      if (pDue) this.upProy(pDue.id, pp => {
-        pp.contrato.firmantes = pp.contrato.firmantes.map(f => ({ ...f, firmado: true }));
-        pp.contrato.estado = "firmado";
-        pp.contrato.fechaFirma = new Date().toISOString().slice(0, 10);
-        pp.contrato.pdf = "contrato-" + pp.id + ".pdf";
-        return pp;
-      });
+      if (!vals.dPuedeFirmar) { this.avisar("Este contrato no está listo para tu firma. Escríbele a Spacio AM."); return; }
+      const firma = this._firmaDibujoData ? { tipo: "imagen", data: this._firmaDibujoData } : { tipo: "texto" };
+      /* Solo se dice que quedó cuando el servidor lo confirma (guardarEstado). */
+      (this.__firmaPend = this.__firmaPend || {})[pDue.id] = () => {
+        const p = this.state.proyectos.find(x => x.id === pDue.id) || pDue;
+        this.avisar(p.contrato.estado === "firmado" ? "Contrato firmado." : "Tu firma quedó. Falta la del otro propietario.");
+        this.persistirFirma(p, firma, "Propiedades/" + (p.edificio || "") + "/" + (p.apto || "") + "/04 Contrato");
+      };
+      this.upProy(pDue.id, pp => this.firmarMia(pp, s.uEmail));
       this.setState({ modal: null });
-      this.avisar("Contrato firmado. El PDF con certificado va en camino a ambas partes.");
-      this.persistirFirma(pDue, this._firmaDibujoData ? { tipo: "imagen", data: this._firmaDibujoData } : { tipo: "texto" }, "Propiedades/" + (pDue ? pDue.edificio : "") + "/" + (pDue ? pDue.apto : "") + "/04 Contrato");
+      this.avisar("Guardando tu firma…");
     };
     return vals;
   }

@@ -18,7 +18,7 @@ function enlacesHoja_() {
   var ss = ss_(), sh = ss.getSheetByName(ENLACES_HOJA_), cols = SCHEMA[ENLACES_HOJA_];
   if (!sh) {
     sh = ss.insertSheet(ENLACES_HOJA_);
-    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#3E3F3F').setFontColor('#FFFFFF');
+    ponerFilas_(sh.getRange(1, 1, 1, cols.length), [cols]).setFontWeight('bold').setBackground('#3E3F3F').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
   }
   return sh;
@@ -64,9 +64,8 @@ function enlaceGuardar_(url, por) {
     }
     var codigo = enlaceCodigoNuevo_(usados), fila = sh.getLastRow() + 1;
     por = String(por || 'robot').slice(0, 80);
-    if (/^[=+\-@]/.test(por)) por = "'" + por;   // lo que viene de afuera nunca se guarda como fórmula
     sh.getRange(fila, 1).setNumberFormat('@');   // el código como texto: «22345» o «3e222» no se vuelven número
-    sh.getRange(fila, 1, 1, 7).setValues([[codigo, u, 'grow', new Date().toISOString(), por, 0, '']]);
+    ponerFilas_(sh.getRange(fila, 1, 1, 7), [[codigo, u, 'grow', new Date().toISOString(), por, 0, '']]);
     return { codigo: codigo, corto: ENLACES_BASE_ + codigo };
   } finally { lock.releaseLock(); }
 }
@@ -87,7 +86,7 @@ function abrirEnlace_(codigo) {
     if (lock.tryLock(3000)) {   // contar el clic nunca frena la apertura
       try {
         var celdas = sh.getRange(i + 1, 6, 1, 2), act = celdas.getValues()[0];
-        celdas.setValues([[(Number(act[0]) || 0) + 1, new Date().toISOString()]]);
+        ponerFilas_(celdas, [[(Number(act[0]) || 0) + 1, new Date().toISOString()]]);
       } catch (e) { console.warn('abrirEnlace_ clic: ' + e); }
       finally { lock.releaseLock(); }
     }
