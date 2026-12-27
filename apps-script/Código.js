@@ -112,7 +112,7 @@ function setup() {
     var cols = SCHEMA[name];
     // Encabezados en fila 1 (solo si faltan o cambiaron)
     var head = sh.getRange(1, 1, 1, cols.length);
-    head.setValues([cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
+    ponerFilas_(head, [cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
     sh.setFrozenRows(1);
     // Bandas alternas
     try { sh.getBandings().forEach(function(b){ b.remove(); }); } catch(e){}
@@ -152,7 +152,7 @@ function limpiarUsuarios() {
   if (!sh) throw new Error("Corre setup() primero.");
   var cols = SCHEMA["17_USUARIOS"].length;
   if (sh.getMaxRows() > 1) sh.getRange(2, 1, sh.getMaxRows() - 1, cols).clearContent();
-  sh.getRange(2, 1, USUARIOS_REALES.length, cols).setValues(USUARIOS_REALES);
+  ponerFilas_(sh.getRange(2, 1, USUARIOS_REALES.length, cols), USUARIOS_REALES);
   return USUARIOS_REALES.length + " usuarios reales escritos.";
 }
 
@@ -193,7 +193,7 @@ function seed_(ss) {
 function seedIfEmpty_(ss, name, rows) {
   var sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() > 1) return; // ya tiene datos
-  if (rows.length) sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  if (rows.length) ponerFilas_(sh.getRange(2, 1, rows.length, rows[0].length), rows);
 }
 
 /* ═══ API REST ═══ */
@@ -238,7 +238,12 @@ function route(e) {
       case "delete":     r = apiDelete(p.sheet, p.id); cacheDrop_(); break;
       case "uploadFile": r = uploadFile(p.b64, p.name, p.mime, p.subfolder); cacheDrop_(); break;
       /* Autoguardado colaborativo: el estado completo de un proyecto, con versión. */
-      case "saveState": r = saveState(p.proyecto_id, p.version, p.json, p.por); cacheDrop_(); break;
+      case "saveState": {   // quién guarda lo dice el servidor (la sesión o el enlace del cliente), nunca lo que manda la página
+        var __enlace = __pub && !__alc.todo;
+        r = saveState(p.proyecto_id, p.version, p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
+        if (__enlace && r) delete r.por;
+        break;
+      }
       case "getStates": r = alcEstados_(__alc, getStates(p.since, p.ids)); break;
       case "notify":     r = notify(p); break;
       case "enviarCorreo": r = notify(p); break;
@@ -331,6 +336,14 @@ function rowToObj_(cols, row) {
   }
   return o;
 }
+/* Un texto entra a la hoja como texto: con el apóstrofo delante, Google no lo toma como fórmula, y al leerlo no aparece.
+   Los números, las fechas y los sí/no pasan igual, y también un número negativo que llega escrito («-5»), que sigue siendo número. */
+function celda_(v) {
+  return typeof v === "string" && /^\s*[=+\-@']/.test(v) && !/^\s*-\d+(\.\d+)?\s*$/.test(v) ? "'" + v : v;
+}
+/* LAS DOS ÚNICAS formas de escribir filas en las hojas de Grow: .github/hoja-segura.js no deja usar las de Google directo. */
+function agregarFila_(sh, fila) { sh.appendRow(fila.map(celda_)); }
+function ponerFilas_(rango, filas) { return rango.setValues(filas.map(function (f) { return f.map(celda_); })); }
 /* objeto → fila, respetando el orden de columnas y serializando objetos. */
 function objToRow_(cols, obj) {
   return cols.map(function(c) {
@@ -407,7 +420,7 @@ function apiCreate(name, data) {
   for (var i = 1; i < existing.length; i++) if (String(existing[i][0]) === String(data[pk]))
     throw new Error("Ya existe " + pk + " = " + data[pk]);
   if (name === "01_PROYECTOS" && !data.etapa_desde) data.etapa_desde = hoyEtapa_();
-  sh.appendRow(objToRow_(cols, data));
+  agregarFila_(sh, objToRow_(cols, data));
   return { created:true, id:data[pk] };
 }
 function apiUpdate(name, id, data) {
@@ -421,7 +434,7 @@ function apiUpdate(name, id, data) {
       // Fecha en que el proyecto entró a su etapa actual (para avisar de lo detenido)
       if (name === "01_PROYECTOS" && (merged.etapa !== etapaAntes || !merged.etapa_desde) && !(data && data.etapa_desde)) merged.etapa_desde = hoyEtapa_();
       merged[cols[0]] = id; // la PK no cambia
-      sh.getRange(i + 1, 1, 1, cols.length).setValues([objToRow_(cols, merged)]);
+      ponerFilas_(sh.getRange(i + 1, 1, 1, cols.length), [objToRow_(cols, merged)]);
       return { updated:true, id:id };
     }
   }
@@ -432,7 +445,7 @@ function hoyEtapa_() { return Utilities.formatDate(new Date(), "America/Guatemal
 function rellenarEtapaDesde() {
   var sh = sheet_("01_PROYECTOS"), cols = SCHEMA["01_PROYECTOS"], ci = cols.indexOf("etapa_desde"), hoy = hoyEtapa_(), n = 0;
   var v = sh.getDataRange().getValues();
-  for (var i = 1; i < v.length; i++) if (v[i][0] && !v[i][ci]) { sh.getRange(i + 1, ci + 1).setValue(hoy); n++; }
+  for (var i = 1; i < v.length; i++) if (v[i][0] && !v[i][ci]) { sh.getRange(i + 1, ci + 1).setValue(celda_(hoy)); n++; }
   return "etapa_desde rellenada en " + n + " proyectos.";
 }
 function apiDelete(name, id) {
@@ -453,7 +466,7 @@ function estadoSheet_() {
   var ss = ss_(), sh = ss.getSheetByName(ESTADO_SHEET), cols = SCHEMA[ESTADO_SHEET];
   if (!sh) {
     sh = ss.insertSheet(ESTADO_SHEET);
-    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
+    ponerFilas_(sh.getRange(1, 1, 1, cols.length), [cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
     sh.setFrozenRows(1);
   }
   return sh;
@@ -489,10 +502,10 @@ function saveState(pid, version, json, por) {
       var cur = parseInt(data[i][1], 10) || 0;
       if (cur !== v) return { conflict: true, version: cur, actualizado: String(data[i][2] || ""), por: String(data[i][3] || ""), json: estadoJoin_(data[i]) };
       var nv = cur + 1;
-      sh.getRange(i + 1, 1, 1, cols.length).setValues([estadoRow_(pid, nv, por, json)]);
+      ponerFilas_(sh.getRange(i + 1, 1, 1, cols.length), [estadoRow_(pid, nv, por, json)]);
       return { saved: true, version: nv, actualizado: new Date().toISOString() };
     }
-    sh.appendRow(estadoRow_(pid, 1, por, json));
+    agregarFila_(sh, estadoRow_(pid, 1, por, json));
     return { saved: true, version: 1, actualizado: new Date().toISOString() };
   } finally { lock.releaseLock(); }
 }

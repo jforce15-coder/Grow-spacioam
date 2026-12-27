@@ -41,7 +41,7 @@ function docsQuien_(p, ses) {
 
 function docsHoja_() {
   var ss = ss_(), sh = ss.getSheetByName(DOCS_HOJA_);
-  if (!sh) { sh = ss.insertSheet(DOCS_HOJA_); sh.getRange(1, 1, 1, DOCS_COLS_.length).setValues([DOCS_COLS_]); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(DOCS_HOJA_); ponerFilas_(sh.getRange(1, 1, 1, DOCS_COLS_.length), [DOCS_COLS_]); sh.setFrozenRows(1); }
   return sh;
 }
 function docsFilas_() {
@@ -75,8 +75,8 @@ function docsCompartir_(pid, archivos, por) {
         compartido_en: ya ? ya.compartido_en : new Date().toISOString(), avisado_en: ya ? ya.avisado_en : '',
         aviso_previo: (ya && ya.aviso_previo) || String(a.aviso_previo || '') };
       var fila_ = DOCS_COLS_.map(function (c) { return fila[c]; });
-      if (ya) sh.getRange(ya._fila, 1, 1, DOCS_COLS_.length).setValues([fila_]);
-      else { sh.appendRow(fila_); filas.push(Object.assign({ _fila: sh.getLastRow() }, fila)); }
+      if (ya) ponerFilas_(sh.getRange(ya._fila, 1, 1, DOCS_COLS_.length), [fila_]);
+      else { agregarFila_(sh, fila_); filas.push(Object.assign({ _fila: sh.getLastRow() }, fila)); }
       hechos.push(id);
     });
     return { ok: true, compartidos: hechos, rechazados: rechazados, documentos: docsDe_([pid]) };
@@ -132,11 +132,11 @@ function docsAvisar_(p, por) {
   var r = notify({ to: dn.email, subject: String(p.asunto || 'Documentos de Spacio AM'), body: html });
   if (!r || !r.sent) return { ok: false, falta: 'correo', error: 'el correo no salió (' + ((r && r.error) || 'sin respuesta') + ').' };
   var ahora = new Date().toISOString(), sh = docsHoja_(), ca = DOCS_COLS_.indexOf('avisado_en') + 1;
-  filas.forEach(function (f) { if (ids.indexOf(f.archivo_id) >= 0) sh.getRange(f._fila, ca).setValue(ahora); });
+  filas.forEach(function (f) { if (ids.indexOf(f.archivo_id) >= 0) sh.getRange(f._fila, ca).setValue(celda_(ahora)); });
   /* El contrato modelo no es un archivo de Drive: su fila solo guarda cuándo se avisó. */
   if (ids.indexOf('machote') >= 0 && !filas.some(function (f) { return f.archivo_id === 'machote'; })) {
     var m = { doc_id: pid + '|machote', proyecto_id: pid, archivo_id: 'machote', nombre: 'Contrato modelo', tipo: 'machote', compartido_por: por, compartido_en: ahora, avisado_en: ahora };
-    sh.appendRow(DOCS_COLS_.map(function (c) { return m[c] || ''; }));
+    agregarFila_(sh, DOCS_COLS_.map(function (c) { return m[c] || ''; }));
   }
   try { apiCreate('24_CORREOS', { fecha_hora: ahora, tipo: 'documentos', para: dn.email, asunto: String(p.asunto || ''), proyecto_id: pid, estado: 'Enviado' }); cacheDrop_(); } catch (e) {}
   return { ok: true, sent: r.sent, para: dn.email, avisado_en: ahora, documentos: docsDe_([pid]) };

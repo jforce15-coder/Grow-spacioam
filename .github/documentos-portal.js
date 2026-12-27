@@ -61,6 +61,8 @@ function caja(o) {
     Utilities: { base64Encode: b => Buffer.from(b).toString('base64') },
   };
   vm.createContext(ctx);
+  /* Las dos formas de escribir en las hojas, las de verdad (Código.js). */
+  (fs.readFileSync(path.join(DIR, 'Código.js'), 'utf8').match(/^function (celda_|agregarFila_|ponerFilas_)\([\s\S]*?(?: }|^})$/gm) || []).forEach(f => vm.runInContext(f, ctx));
   ['alcance.js', 'documentos.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f }));
   const api = (body, ses) => ctx.documentosApi_(body, ses || null);
   return { ctx, api, correos, creados, hojas };

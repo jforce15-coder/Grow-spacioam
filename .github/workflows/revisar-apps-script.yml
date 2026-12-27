@@ -13,6 +13,7 @@ on:
       - ".github/documentos-portal.js"
       - ".github/alcance.js"
       - ".github/enlaces.js"
+      - ".github/hoja-segura.js"
       - ".clasp.json"
 
 jobs:
@@ -103,3 +104,6 @@ jobs:
       # Hub #488 · T2: la secretaria del Hub pide el código a Grow (op «acortar» de la puerta) para que salga con grow.spacioam.com.
       - name: "Enlaces cortos: mismo enlace mismo código, choques, «enlace» pública, «acortar» con sesión y por la secretaria (dobles)"
         run: node .github/enlaces.js apps-script
+      # Una sola forma de escribir en las hojas (agregarFila_ y ponerFilas_), y quién guardó lo dice el servidor.
+      - name: "Escribir en las hojas: cada texto se lee igual que se escribió y «por» lo pone el servidor (dobles)"
+        run: node .github/hoja-segura.js apps-script
