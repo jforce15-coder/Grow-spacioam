@@ -48,6 +48,13 @@ const archivo = (...n) => ({ target: { files: n.map(name => ({ name, type: 'imag
   r = await firma({ guarda: () => { throw new Error('sin conexión'); } }); ok(!/Contrato firmado|Tu firma quedó\./.test(r.y.avisos.join(' ')) && !r.y.firmas && r.y.__dirty.pA.has('contrato'), 'sin conexión no dice que quedó, y se vuelve a intentar'); Object.values(r.y.__timers || {}).forEach(clearTimeout);
   const puede = c => pagina(proyecto({ contrato: Object.assign({ estado: 'enviado', firmantes: firmantes() }, c) })).vals().dPuedeFirmar, ya = firmantes(); ya[1].firmado = true; const falto = firmantes(); falto[0].firmado = true;
   ok(puede() && puede({ firmantes: falto }) && !puede({ firmantes: ya }) && !puede({ estado: 'anulado' }) && !puede({ estado: 'datos' }) && !puede({ firmantes: firmantes().slice(0, 1).concat({ nombre: 'Tres', correo: 'tres@ejemplo.com' }) }), '«Firmar» sale a cada propietario para su firma, y solo si falta');
+  /* dos propietarios con el mismo correo, o sin él */
+  const mismo = () => [{ nombre: 'Uno', rol: 'Propietario', correo: YO, firmado: false }, { nombre: 'Una', rol: 'Propietario', correo: YO, firmado: false }, firmantes()[2]];
+  y = pagina(proyecto({ contrato: { estado: 'enviado', firmantes: mismo() } })); y.vals().confirmarFirma(); y.guardarEstado('pA'); await espera();
+  const va = y.p().contrato.firmantes.map(f => !!f.firmado), sigue = y.vals(); ok(igual(va, [true, false, false]) && sigue.dPuedeFirmar && y.miFirma(y.p().contrato.firmantes, YO) === 1, 'con el mismo correo firma el primero que falta, y «Firmar» sigue para el otro');
+  ok(!puede({ firmantes: mismo().map(f => Object.assign(f, { correo: '' })) }), 'con varios propietarios sin correo, «Firmar» no sale');
+  { const consolida = metodo('contratoConsolidado', ['p']), c = n => { global.window = { Docs: { all: () => [{ categoria: 'Co-hosting', estado: 'parcial', proyectoId: 'pA', firmantes: [0, 1].map(i => ({ email: YO, nombre: 'x', firma: i < n ? { ts: 1 } : null })) }] } }; const r = consolida.call(pagina(proyecto(), { __ctFix: { pA: 1 } }), proyecto({ contrato: { estado: 'enviado', firmantes: mismo() } })); delete global.window; return r; };
+    ok(igual(c(1).firmantes.map(f => !!f.firmado), [true, false, false]) && c(1).falta === 'Una' && c(2).estado === 'firmado', 'una firma del documento cuenta por un solo propietario'); }
   /* quién falta, y lo verificado */
   ok(/Falta la firma de " \+ c\.falta/.test(pag) && /depsRecibido = [^\n]*filter\(d => d\.verificado\)/.test(pag) && /depTot = deps\.filter\(d => d\.verificado\)/.test(pag), 'el estado dice quién falta, y solo lo verificado cuenta como recibido');
   process.exit(fallo);

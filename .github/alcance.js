@@ -56,6 +56,7 @@ function caja(o) {
   o = o || {};
   const D = datos(), hechos = [], llego = [];
   if (o.fila) D['01_PROYECTOS'].push(o.fila);
+  if (o.firmas) D['14_FIRMAS'] = o.firmas;
   const props = { SESION_EXIGIR: o.exigir === false ? null : '1' };
   const out = s => ({ s, setMimeType() { return this; }, getContent() { return s; } });
   const ctx = { console, JSON, Date, Math, String, Number, Object, Array, RegExp, Error, Buffer,
@@ -83,7 +84,7 @@ function caja(o) {
   ['apiCreate', 'apiUpdate', 'apiDelete', 'saveState', 'notify', 'importSheet', 'verDocCliente_', 'uploadFile'].forEach(f => { ctx[f] = (...a) => { hechos.push(f); llego.push([f, ...a]); return { ok: 1, sent: 1 }; }; });
   ctx.loginDuenoDespuesDe_ = () => {};
   const api = body => JSON.parse(ctx.route({ postData: { contents: JSON.stringify(body) } }).getContent());
-  return { api, hechos, llego };
+  return { api, hechos, llego, ctx };
 }
 const ids = (rows, k) => (rows || []).map(r => r[k]).sort().join(',');
 
@@ -203,15 +204,37 @@ const ids = (rows, k) => (rows || []).map(r => r[k]).sort().join(',');
   const anu = base(); anu.contrato.estado = 'anulado'; ok(corre(anu, firmar(copia(anu))) === null && ['datos', 'sin iniciar', 'sin-iniciar', '—'].every(x => { const y = base(); y.contrato.estado = x; return corre(y, firmar(copia(y))) === null; }), '6. solo se firma un contrato enviado: si no, es un error y no se guarda nada');
   const pen = base(); pen.contrato.estado = 'pendiente'; ok(corre(pen, firmar(copia(pen))).contrato.estado === 'firmado', '6. uno pendiente de firma también');
   const nadie = base(); nadie.contrato.firmantes = [{ nombre: 'Dos', correo: 'dos@ejemplo.com' }, { nombre: 'Tres', correo: 'tres@ejemplo.com' }]; const fuerza = copia(nadie); fuerza.contrato.firmantes[0].firmado = true; ok(corre(nadie, fuerza) === null && corre(nadie, copia(nadie)), '6. quien no está entre los firmantes no firma por nadie, y lo demás sí se guarda');
-  for (const f of [{ nombre: 'Hostal Azul', rol: 'Propietario' }, { nombre: 'Administrador único' }, { nombre: 'Tres', rol: 'Administrador' }, { nombre: 'Spacio Amigo' }]) { const x = base(); x.contrato.firmantes.splice(1, 0, Object.assign({ correo: 'tres@ejemplo.com', firmado: false }, f)); const y = corre(x, firmar(copia(x))); ok(y && y.contrato.estado === 'enviado' && !y.contrato.firmantes[1].firmado && y.contrato.firmantes[0].firmado, '6. «' + f.nombre + '» no es Spacio AM: falta su firma'); }
+  for (const f of [{ nombre: 'Hostal Azul', rol: 'Propietario' }, { nombre: 'Administrador único' }, { nombre: 'Tres', rol: 'Administrador' }, { nombre: 'Spacio Amigo' }]) { const x = base(); x.contrato.firmantes[0].correo = 'uno@ejemplo.com'; x.contrato.firmantes.splice(1, 0, Object.assign({ correo: 'tres@ejemplo.com', firmado: false }, f)); const y = corre(x, firmar(copia(x))); ok(y && y.contrato.estado === 'enviado' && !y.contrato.firmantes[1].firmado && y.contrato.firmantes[0].firmado, '6. «' + f.nombre + '» no es Spacio AM: falta su firma'); }
   for (const f of [{ nombre: ' spacio  AM ' }, { nombre: 'Ana', correo: 'ana@spacioam.com' }]) { const x = base(); x.contrato.firmantes[1] = Object.assign({ firmado: false }, f); ok(corre(x, firmar(copia(x))).contrato.estado === 'firmado', '6. «' + f.nombre.trim() + '» sí contrafirma sola'); }
   const dos = base(); dos.contrato.firmantes = [{ nombre: 'Dos', rol: 'Propietario', correo: 'dos@ejemplo.com', firmado: false }, { nombre: 'Uno', rol: 'Propietario', correo: 'uno@ejemplo.com', firmado: false }, dos.contrato.firmantes[1]];
   g = corre(dos, firmar(copia(dos))); ok(g && igual(g.contrato.firmantes.map(f => !!f.firmado), [false, true, false]) && g.contrato.estado === 'enviado', '6. con dos propietarios firma solo lo suyo; falta la firma del otro');
   dos.contrato.firmantes[0].firmado = true; g = corre(dos, firmar(copia(dos))); ok(g && g.contrato.estado === 'firmado' && g.contrato.firmantes.every(f => f.firmado), '6. y con la última firma el contrato queda firmado');
   ok(igual(corre(e, mal, 'admin'), mal), '6. el equipo guarda todo, como siempre');
   const raro = caja({ estado: 'x' }); ok(!raro.api({ action: 'saveState', proyecto_id: 'pA', version: 1, json: '{"brief":{}}', session: 'uno' }).ok && !raro.hechos.length, '6. si lo guardado no se entiende, no se escribe encima');
-  { const c = caja({ estado: dos }), x = c.api({ action: 'datosLlave', contar: 'firmas', session: 'admin' }); ok(x.ok && igual(x.data, { en_firma: 1, por_revisar: 0, dos_propietarios: 1, sin_firmantes: 0 }) && !c.api({ action: 'datosLlave', contar: 'firmas', session: 'uno' }).ok, '6. el equipo cuenta los contratos en firma, solo cifras');
+  { const c = caja({ estado: dos }), x = c.api({ action: 'datosLlave', contar: 'firmas', session: 'admin' }); ok(x.ok && igual(x.data, { en_firma: 1, por_revisar: 0, dos_propietarios: 1, sin_firmantes: 0, otro_correo: 0, firmado_otro_correo: 0 }) && !c.api({ action: 'datosLlave', contar: 'firmas', session: 'uno' }).ok, '6. el equipo cuenta los contratos en firma, solo cifras');
     const y = base(); y.contrato.firmantes[0].rol = 'Administrador único'; const n = caja({ estado: y }).api({ action: 'datosLlave', contar: 'firmas', session: 'admin' }).data || {}; ok(n.por_revisar === 1 && n.dos_propietarios === 0, '6. y cuántos conviene revisar'); }
+  /* varios propietarios con el mismo correo o sin él, y contratos sin propietarios */
+  const P = (nombre, correo, firmado) => ({ nombre, rol: 'Propietario', correo, firmado: !!firmado }), SA = { nombre: 'Spacio AM', rol: 'Administrador', firmado: false }, YO = 'uno@ejemplo.com';
+  const deEllos = (...f) => { const x = base(); x.contrato.firmantes = [...f, copia(SA)]; return x; }, puestas = x => x && x.contrato.firmantes.map(f => !!f.firmado);
+  { const m = deEllos(P('Uno', YO), P('Una', ' UNO@ejemplo.com')), a = corre(m, firmar(copia(m))), b = a && corre(a, firmar(copia(a)));
+    ok(igual(puestas(a), [true, false, false]) && a.contrato.estado === 'enviado', '6. dos propietarios con el mismo correo: la primera firma es del primero que faltaba, y el contrato sigue abierto');
+    ok(b && igual(puestas(b), [true, true, true]) && b.contrato.estado === 'firmado', '6. la segunda es del otro, y ahí queda firmado');
+    const v = deEllos(P('Dos', 'dos@ejemplo.com'), P('Uno', YO), P('Una', YO)), w = copia(v); w.contrato.firmantes.forEach(f => { f.firmado = true; });
+    ok(igual(puestas(corre(v, w)), [false, true, true, false]), '6. si llegan juntas, quedan las de su correo y ninguna otra');
+    const fila = (x, firmas) => { const c = caja({ estado: x, firmas }), r = c.api({ action: 'create', sheet: '14_FIRMAS', data: { contrato_id: 'C-1', nombre: 'x', correo: 'x@ejemplo.com' }, session: 'uno' }); return r.ok ? c.llego.filter(y => y[0] === 'apiCreate').pop().pop() : null; };
+    ok((fila(a) || {}).nombre === 'Uno' && (fila(b, [{ firma_id: 'SG-9', contrato_id: 'C-2', correo: YO }, { firma_id: 'SG-3', contrato_id: 'C-1', correo: 'Uno@ejemplo.com' }]) || {}).nombre === 'Una', '6. y cada firma deja su fila con su nombre');
+    const s1 = deEllos(P('Uno', ''), P('Dos', '')), s2 = deEllos(P('Uno', ''), P('Dos', 'dos@ejemplo.com')), fz = x => { const y = copia(x); y.contrato.firmantes[0].firmado = true; return y; };
+    ok([s1, s2].every(x => corre(x, fz(x)) === null && corre(x, copia(x)) && pagina.miFirma(x.contrato.firmantes, YO) === -1 && fila(fz(x)) === null), '6. con varios propietarios y sin su correo no se adivina quién es: no firma, ni en la página ni en el servidor');
+    ok([deEllos(P('Uno', YO), P('Una', YO)), a, b, v, s1, s2, deEllos(P('Uno', '')), deEllos(P('Otro', 'otro@ejemplo.com')), deEllos()].every(x => { const i = pagina.miFirma(x.contrato.firmantes, YO), c = [...(caja({}).ctx.alcMisFirmas_ || (() => []))(x.contrato.firmantes, YO)]; return i < 0 ? !c.length : c.includes(i) && i === (c.find(k => !x.contrato.firmantes[k].firmado) ?? c[0]); }), '6. la página y el servidor eligen al mismo');
+    const o1 = deEllos(P('Uno', 'otro@ejemplo.com')), of = corre(o1, firmar(copia(o1)));
+    ok(of && of.contrato.estado === 'firmado' && (fila(of) || {}).correo === YO, '6. con un solo propietario y otro correo en el contrato, firma y queda el correo de la cuenta que firmó');
+    const nd = deEllos(), c = caja({ estado: nd }), n = b => c.api(Object.assign({ session: 'uno' }, b));
+    ok(!n({ action: 'create', sheet: '13_CONTRATOS', data: { proyecto_id: 'pA', estado: 'Firmado' } }).ok && n({ action: 'update', sheet: '13_CONTRATOS', id: 'C-1', data: { estado: 'Firmado' } }).ok && !(c.llego.filter(y => y[0] === 'apiUpdate').pop() || [{}]).slice(-1)[0].estado, '6. un contrato sin ningún propietario nunca queda firmado en la hoja');
+    const cuenta = (x, firmas) => caja({ estado: x, firmas }).api({ action: 'datosLlave', contar: 'firmas', session: 'admin' }).data || {}, leido = deEllos(P('Uno', YO)); leido.contrato.estado = 'leido';
+    ok(cuenta(leido).en_firma === 1 && cuenta(nd).sin_firmantes === 1, '6. la cuenta incluye los leídos, y sin propietarios cuenta como sin firmantes');
+    ok(cuenta(s1).por_revisar === 1 && cuenta(s2).por_revisar === 1 && cuenta(m).por_revisar === 0 && igual([cuenta(o1).otro_correo, cuenta(o1).por_revisar], [1, 1]) && cuenta(deEllos(P('Uno', ''))).por_revisar === 0, '6. por revisar: varios propietarios sin correo, y uno solo con un correo que no es el de su cuenta');
+    ok(cuenta(of, [{ firma_id: 'SG-1', contrato_id: 'C-1', correo: YO }]).firmado_otro_correo === 1 && cuenta(b, [{ firma_id: 'SG-1', contrato_id: 'C-1', correo: YO }]).firmado_otro_correo === 0, '6. y los firmados desde un correo que el contrato no trae');
+    ok(con(dep(), dep({ url: 'https://drive.google.com/thumbnail?id=c9&sz=w1600' }), dep({ url: 'https://drive.google.com/open?id=c9' }), dep({ url: DRIVE + 'c9/preview' })) === 1 && con(dep({ url: 'https://drive.google.com/drive/folders/c9' })) === 0 && con(dep({ url: DRIVE + 'c8/view?id=c9' })) === 0, '6. el mismo archivo con otra dirección es el mismo depósito'); }
   { const png = 'iVBORw0KGgo=', sube = x => { const c = caja({ estado: e }), r = c.api(Object.assign({ action: 'uploadFile', session: 'uno', b64: png, name: 'x.png', mime: 'image/png', subfolder: 'Propiedades/Torre A/101/06 Comprobantes' }, x)); return r.ok; };
     ok(sube() && !sube({ b64: 'eA==' }) && !sube({ subfolder: 'Propiedades/Torre B/202/06 Comprobantes' }), '6. el comprobante sube a la carpeta de su proyecto si es una foto o un PDF de verdad'); }
   /* las hojas del contrato, con persistirFirma de la página */
