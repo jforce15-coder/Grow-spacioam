@@ -78,6 +78,15 @@
     try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
     return list;
   }
+  /* El id es la llave del enlace de firma: la hora y 16 letras al azar del navegador (igual que docs-store.js de Docs). */
+  function nuevoId() {
+    var abc = "0123456789abcdefghijklmnopqrstuvwxyz", out = "";
+    while (out.length < 16) {
+      var b = window.crypto.getRandomValues(new Uint8Array(32));
+      for (var i = 0; i < b.length && out.length < 16; i++) if (b[i] < 252) out += abc.charAt(b[i] % 36);
+    }
+    return "d" + Date.now().toString(36) + out;
+  }
   function nextFolio() {
     var n = 0;
     try { n = parseInt(localStorage.getItem(SEQ) || "127", 10) + 1; localStorage.setItem(SEQ, String(n)); } catch (e) { n = Date.now() % 1000; }
@@ -130,7 +139,7 @@
     ).filter(function (f) { return f && f.nombre && f.email; })
       .map(function (f, i) { return { id: "f" + (i + 1), nombre: f.nombre, email: String(f.email).toLowerCase(), firma: null }; });
     var doc = {
-      id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      id: nuevoId(),
       folio: folio,
       tipo: payload.tipo,
       tipoLabel: TIPO_LABEL[payload.tipo] || "Documento",
