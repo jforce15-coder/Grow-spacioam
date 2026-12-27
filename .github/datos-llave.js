@@ -20,7 +20,8 @@ function caja(filas) {
   ctx.saveState = (id, v, json, por) => { if (!est[id]) { est[id] = { v: 1, json }; return { saved: true, version: 1 }; } if (+v !== est[id].v) return { conflict: true, version: est[id].v }; est[id] = { v: est[id].v + 1, json }; guardados.push({ id, por }); return { saved: true, version: est[id].v }; };
   ctx.cacheDrop_ = () => {};
   const pasa = (pid, k) => ctx.datosClientePasa_({ action: 'saveState', proyecto_id: 'DATOS-' + pid, json: JSON.stringify({ k, datos: { nombre: 'X' } }) });
-  return { ctx, est, guardados, pasa, J: id => JSON.parse(est[id].json) };
+  const sube = (pid, k) => ctx.datosClientePasa_({ action: 'uploadFile', proyecto_id: pid, k, b64: 'eA==', subfolder: 'Propiedades/Casa/00 Datos del cliente' });
+  return { ctx, est, guardados, pasa, sube, J: id => JSON.parse(est[id].json) };
 }
 
 { const c = caja({ p1: { nombre: 'Monterrico', creado: viejo, datosToken: 'acqik7qpi55z' } });
@@ -39,4 +40,23 @@ function caja(filas) {
   ok(c.pasa('pr', 'a b<script>') === false && c.pasa('pr', '') === false, 'una llave con forma rara o vacía no pasa'); }
 { const c = caja({ p808: { nombre: 'Amalfi 808', creado: hoy } });
   ok(c.ctx.datosClientePasa_({ action: 'saveState', proyecto_id: 'p808', json: JSON.stringify({ k: 'llaveprimera1' }) }) === false, 'sin el prefijo DATOS- no pasa (no toca el proyecto)'); }
+/* Los documentos suben con la misma llave que los datos: los enlaces ya mandados sirven igual */
+{ const c = caja({ p1: { nombre: 'Casa', creado: viejo, datosToken: 'acqik7qpi55z' } });
+  ok(c.sube('p1', 'acqik7qpi55z') === true && c.sube('p1', 'otrallave123') === false && c.sube('p1', '') === false && c.sube('', 'acqik7qpi55z') === false, 'subir un documento pide la llave del enlace'); }
+{ const c = caja({ p2: { nombre: 'Casa', creado: hoy } });
+  ok(c.sube('p2', 'llaveprimera1') === true && c.pasa('p2', 'llaveprimera1') === true && c.sube('p2', 'otrallave999') === false, 'proyecto sin llave guardada: el enlace sube el documento y luego manda los datos'); }
+{ const c = caja({ p3: { nombre: 'Casa', creado: viejo, datosToken: 'acqik7qpi55z' }, 'DATOS-p3': { k: 'acqik7qpi55z', datos: {} } });
+  ok(c.sube('p3', 'acqik7qpi55z') === true && c.pasa('p3', 'acqik7qpi55z') === true, 'quien ya mandó sus datos puede volver a su enlace y corregir');
+  ok(c.sube('DATOS-p3', 'llaveprimera1') === false && c.pasa('DATOS-p3', 'llaveprimera1') === false && !c.J('DATOS-p3').datosToken, 'la fila de los datos no recibe llave'); }
+/* La página manda esa llave: la saca del enlace, así que un enlace viejo la lleva */
+{ const pag = fs.readFileSync(path.join(DIR, '..', 'assets', 'app', 'plantilla.html'), 'utf8');
+  const fn = (re, ...a) => { const m = pag.match(re); return new Function(...a, m[2]); };
+  const abre = fn(/\n  (abrirDatosCliente)\(q\) \{\n([\s\S]*?)\n  \}\n/, 'q'), up = pag.match(/\n  apiUpload\(([^)]*)\) \{([\s\S]*?)\n  \}\n/), apiUpload = new Function(...up[1].split(',').map(x => x.trim()), up[2]);
+  const manda = pag.match(/this\.apiUpload\(data, k \+[^\n]*?\)\)\n/)[0].trim().replace(/\)$/, '');
+  const enviado = [], pagina = { state: {}, setState(x) { Object.assign(this.state, typeof x === 'function' ? x(this.state) : x); }, DC_VACIO: () => ({}), unb64u: () => '{"p":"Casa"}', api(a, b) { enviado.push([a, b]); return Promise.resolve({}); }, apiUpload };
+  global.localStorage = { getItem: () => null };
+  abre.call(pagina, new URLSearchParams('datos=p1&k=acqik7qpi55z&c=x'));
+  new Function('data', 'k', 'file', 'ctx', manda).call(pagina, 'data:image/jpeg;base64,eA==', 'dpiFrente', { name: 'a.jpg' }, pagina.state.dcCtx);
+  const u = enviado.filter(x => x[0] === 'uploadFile')[0][1], c = caja({ p1: { nombre: 'Casa', creado: viejo, datosToken: 'acqik7qpi55z' } });
+  ok(u.k === 'acqik7qpi55z' && u.proyecto_id === 'p1' && c.ctx.datosClientePasa_(Object.assign({ action: 'uploadFile' }, u)) === true, 'la página sube el documento con la llave de su enlace y el servidor lo recibe'); }
 process.exit(fallo);

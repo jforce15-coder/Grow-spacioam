@@ -14,6 +14,8 @@ on:
       - ".github/alcance.js"
       - ".github/enlaces.js"
       - ".github/hoja-segura.js"
+      - ".github/datos-llave.js"
+      - "assets/app/plantilla.html"
       - ".clasp.json"
 
 jobs:

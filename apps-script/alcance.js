@@ -88,6 +88,42 @@ function alcEstados_(alc, r) {
   return { estados: ((r && r.estados) || []).filter(function (e) { return alc.rol === 'dueno' && alcEsSuyo_(alc, e.proyecto_id); }), ahora: r && r.ahora };
 }
 
+/* Lo que el portal cambia en 01_PROYECTOS: la etapa, al firmar. Una columna más en su pantalla se agrega aquí. */
+var ALC_COLS_PROYECTO_ = ['etapa'];
+/* Lo que dice de quién es un proyecto y cuál es su carpeta: en el estado que guarda un propietario, siempre queda lo que ya
+   estaba guardado (si aún no hay estado, lo de su fila en 01_PROYECTOS). Todo lo demás se guarda como llega. */
+var ALC_FIJAS_ = { id: 'proyecto_id', duenoId: 'dueno_id', nombre: 'nombre', edificio: 'edificio', apto: 'apartamento', datosToken: '', creado: '' };
+function alcEstadoJson_(e) {
+  var j = null; try { j = JSON.parse(String((e && e.json) || 'null').replace(/^~/, '')); } catch (x) {}
+  return j && typeof j === 'object' ? j : null;
+}
+function alcEstadoConservado_(pid, json) {
+  var j = null; try { j = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) {}
+  if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('El proyecto llegó incompleto. Recarga la página.');
+  var antes = alcEstadoJson_((getStates('', [String(pid)]).estados || [])[0]);
+  var fila = antes ? null : readAll_('01_PROYECTOS').filter(function (r) { return String(r.proyecto_id) === String(pid); })[0] || {};
+  Object.keys(ALC_FIJAS_).forEach(function (k) {
+    var v = antes ? antes[k] : fila[ALC_FIJAS_[k]];
+    if (v === undefined) delete j[k]; else j[k] = v;
+  });
+  return JSON.stringify(j);
+}
+/* Una ruta como la recorre uploadFile (Código.js): sin partes vacías ni espacios de más. */
+function alcRuta_(ruta) { return String(ruta || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean).join('/'); }
+/* Las carpetas donde sube el portal: la firma del contrato y las fotos de «cómo lo sueñas» de cada proyecto suyo. */
+function alcCarpetas_(alc) {
+  var out = [], t = function (v) { return v === undefined || v === null ? '' : String(v); };
+  if (!alc.pids.length) return out;
+  var suma = function (pid, e, a, n) {
+    out.push(alcRuta_('Propiedades/' + t(e) + '/' + t(a) + '/04 Contrato'), alcRuta_('Visitas/' + (t(e) || t(n) || pid) + '/General'));
+  };
+  readAll_('01_PROYECTOS').forEach(function (f) { if (alcEsSuyo_(alc, f.proyecto_id)) suma(String(f.proyecto_id), f.edificio, f.apartamento, f.nombre); });
+  (getStates('', alc.pids).estados || []).forEach(function (s) {
+    var j = alcEstadoJson_(s); if (j && alcEsSuyo_(alc, s.proyecto_id)) suma(String(s.proyecto_id), j.edificio, j.apto, j.nombre);
+  });
+  return out;
+}
+
 /* Escrituras de un propietario: solo lo que su portal hace, y solo en su proyecto. null = puede; si no, el motivo. */
 function alcPuedeEscribir_(alc, p) {
   if (alc.todo) return null;
@@ -99,8 +135,11 @@ function alcPuedeEscribir_(alc, p) {
     var to = Array.isArray(p.to) ? p.to : String(p.to || '').split(/[,;\s]+/);
     return to.filter(Boolean).every(function (t) { return String(t).trim().toLowerCase() === 'hola@spacioam.com'; }) ? null : 'Solo puedes escribirle a Spacio AM.';
   }
-  if (a === 'uploadFile') return null;
-  if (a === 'update' && hoja === '01_PROYECTOS') return alcEsSuyo_(alc, p.id) ? null : 'Ese proyecto no es tuyo.';
+  if (a === 'uploadFile') return alcCarpetas_(alc).indexOf(alcRuta_(p.subfolder)) >= 0 ? null : 'Solo puedes subir archivos a las carpetas de tu proyecto.';
+  if (a === 'update' && hoja === '01_PROYECTOS') {
+    if (!alcEsSuyo_(alc, p.id)) return 'Ese proyecto no es tuyo.';
+    return Object.keys(d).every(function (c) { return ALC_COLS_PROYECTO_.indexOf(c) >= 0; }) ? null : 'Ese dato lo cambia el equipo de Spacio AM.';
+  }
   if (a === 'create' && hoja === '13_CONTRATOS') return alcEsSuyo_(alc, d.proyecto_id) ? null : 'Ese proyecto no es tuyo.';
   if (a === 'update' && hoja === '13_CONTRATOS') {
     var c = alcFilas_(alc, hoja, readAll_(hoja), leer).filter(function (x) { return String(x.contrato_id) === String(p.id); })[0];

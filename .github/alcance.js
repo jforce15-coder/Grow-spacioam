@@ -22,7 +22,7 @@ const SESIONES = {
 };
 function datos() {
   return {
-    '01_PROYECTOS': [{ proyecto_id: 'pA', nombre: 'A', dueno_id: 'D-1' }, { proyecto_id: 'pB', nombre: 'B', dueno_id: 'D-2' }, { proyecto_id: 'pC', nombre: 'C', dueno_id: '' }],
+    '01_PROYECTOS': [{ proyecto_id: 'pA', nombre: 'A', edificio: 'Torre A', apartamento: '101', dueno_id: 'D-1' }, { proyecto_id: 'pB', nombre: 'B', edificio: 'Torre B', apartamento: '202', dueno_id: 'D-2' }, { proyecto_id: 'pC', nombre: 'C', dueno_id: '' }],
     '02_DUENOS': [{ dueno_id: 'D-1', nombre: 'Uno', email: 'uno@ejemplo.com' }, { dueno_id: 'D-2', nombre: 'Dos', email: 'dos@ejemplo.com' }],
     '05_VISITAS': [{ visita_id: 'V-1', proyecto_id: 'pA' }, { visita_id: 'V-2', proyecto_id: 'pB' }],
     '07_CATALOGO_ITEMS': [{ item: 'Sofá', precio_max: 100 }],
@@ -44,16 +44,17 @@ function datos() {
 }
 /* pD: vinculado a la propietaria Uno solo en el estado del proyecto (no en 01_PROYECTOS). */
 const ESTADOS = [
-  { proyecto_id: 'pA', json: JSON.stringify({ id: 'pA', duenoId: 'D-1' }) },
+  { proyecto_id: 'pA', json: JSON.stringify({ id: 'pA', nombre: 'A', edificio: 'Torre A', apto: '101', duenoId: 'D-1', datosToken: 'llavedelenlace' }) },
   { proyecto_id: 'pB', json: JSON.stringify({ id: 'pB', duenoId: 'D-2' }) },
-  { proyecto_id: 'pD', json: JSON.stringify({ id: 'pD', duenoId: 'D-1' }) },
+  { proyecto_id: 'pD', json: JSON.stringify({ id: 'pD', nombre: 'Casa D', duenoId: 'D-1' }) },
   { proyecto_id: 'DATOS-pA', json: JSON.stringify({ k: 'x', datos: { dpi: '...' } }) },
   { proyecto_id: 'DATOS-pB', json: JSON.stringify({ k: 'y', datos: { dpi: '...' } }) },
 ];
 
 function caja(o) {
   o = o || {};
-  const D = datos(), hechos = [];
+  const D = datos(), hechos = [], llego = [];
+  if (o.fila) D['01_PROYECTOS'].push(o.fila);
   const props = { SESION_EXIGIR: o.exigir === false ? null : '1' };
   const out = s => ({ s, setMimeType() { return this; }, getContent() { return s; } });
   const ctx = { console, JSON, Date, Math, String, Number, Object, Array, RegExp, Error, Buffer,
@@ -78,10 +79,10 @@ function caja(o) {
   ctx.getStates = (s, ids) => ({ estados: ESTADOS.filter(e => !ids || !ids.length || ids.indexOf(e.proyecto_id) >= 0).map(e => Object.assign({}, e)), ahora: 'x' });
   ctx.cerrarDocsUnaVez_ = () => {};
   ctx.cacheDrop_ = () => {};
-  ['apiCreate', 'apiUpdate', 'apiDelete', 'saveState', 'notify', 'importSheet', 'verDocCliente_', 'uploadFile'].forEach(f => { ctx[f] = (...a) => { hechos.push(f); return { ok: 1, sent: 1 }; }; });
+  ['apiCreate', 'apiUpdate', 'apiDelete', 'saveState', 'notify', 'importSheet', 'verDocCliente_', 'uploadFile'].forEach(f => { ctx[f] = (...a) => { hechos.push(f); llego.push([f, ...a]); return { ok: 1, sent: 1 }; }; });
   ctx.loginDuenoDespuesDe_ = () => {};
   const api = body => JSON.parse(ctx.route({ postData: { contents: JSON.stringify(body) } }).getContent());
-  return { api, hechos };
+  return { api, hechos, llego };
 }
 const ids = (rows, k) => (rows || []).map(r => r[k]).sort().join(',');
 
@@ -133,6 +134,28 @@ const ids = (rows, k) => (rows || []).map(r => r[k]).sort().join(',');
   ok(['importSheet', 'verDoc', 'diag'].every(a => !e({ action: a, id: 'x', fileId: 'x' }).ok), '4. importSheet, verDoc y diag son solo del equipo');
   ok(c.api({ action: 'importSheet', id: 'x', session: 'admin' }).ok && c.api({ action: 'verDoc', fileId: 'x', session: 'admin' }).ok, '3. el equipo sí usa importSheet y verDoc');
   ok(c.api({ action: 'notify', to: 'hola@spacioam.com', subject: 'Datos recibidos', body: 'x' }).ok, '4. el formulario público de datos del cliente sigue avisando a hola@ sin sesión');
+}
+{ /* 5. De quién es el proyecto y su carpeta lo dice el servidor; lo que el portal sí hace, sigue igual */
+  const c = caja({ fila: { proyecto_id: 'pE', nombre: 'Torre E 5', edificio: 'Torre E', apartamento: '5', dueno_id: 'D-1' } });
+  const e = b => c.api(Object.assign({ session: 'uno' }, b)), cambia = data => e({ action: 'update', sheet: '01_PROYECTOS', id: 'pA', data }).ok;
+  ok(cambia({ etapa: 'contrato' }) && ['dueno_id', 'nombre', 'edificio', 'carpeta_drive', 'proyecto_id'].every(k => !cambia({ [k]: 'x' }) && !cambia({ etapa: 'contrato', [k]: 'x' })), '5. en su fila cambia la etapa (al firmar) y ninguna otra columna');
+  ok(c.api({ action: 'update', sheet: '01_PROYECTOS', id: 'pA', data: { dueno_id: 'D-2' }, session: 'admin' }).ok, '5. el equipo sí cambia el propietario');
+  const guarda = (proyecto_id, j, session) => { c.llego.length = 0; const r = c.api({ action: 'saveState', proyecto_id, version: 1, json: typeof j === 'string' ? j : JSON.stringify(j), session: session || 'uno' }); if (!r.ok) return null; try { return JSON.parse(c.llego[0][3]); } catch (x) { return 'entró'; } };
+  const g = guarda('pA', { id: 'pB', nombre: 'Otro', edificio: 'Torre B', apto: '202', duenoId: 'D-2', datosToken: 'otra', creado: '2020-01-01', brief: { texto: 'claro' }, presupuesto: { estado: 'aprobado' } });
+  ok(JSON.stringify([g.id, g.nombre, g.edificio, g.apto, g.duenoId, g.datosToken, 'creado' in g]) === JSON.stringify(['pA', 'A', 'Torre A', '101', 'D-1', 'llavedelenlace', false]), '5. al guardar su proyecto, de quién es y cuál es se quedan como estaban');
+  ok(g.brief.texto === 'claro' && g.presupuesto.estado === 'aprobado', '5. y su «cómo lo sueñas» y su aprobación sí se guardan');
+  const n = guarda('pE', { id: 'pE', duenoId: 'D-2', edificio: 'Torre B', brief: {} });
+  ok(n.duenoId === 'D-1' && n.edificio === 'Torre E' && n.apto === '5', '5. si el proyecto aún no tiene estado, vale lo de su fila');
+  ok(guarda('pA', 'esto no es') === null && guarda('pA', '[]') === null, '5. un proyecto que llega cortado no se guarda');
+  ok(guarda('pA', { duenoId: 'D-2' }, 'admin').duenoId === 'D-2', '5. lo que guarda el equipo entra tal cual');
+  const sube = subfolder => e({ action: 'uploadFile', b64: 'eA==', name: 'x.png', mime: 'image/png', subfolder }).ok;
+  ok(['Propiedades/Torre A/101/04 Contrato', 'Visitas/Torre A/General', 'Propiedades///04 Contrato', 'Visitas/Casa D/General', 'Propiedades/Torre E/5/04 Contrato'].every(sube), '5. sube su firma y sus fotos de inspiración como hoy, también sin edificio');
+  ok(['', 'Propiedades/Torre B/202/04 Contrato', 'Visitas/Torre B/General', 'Propiedades/Torre A/101/03 Presupuesto', 'Propiedades/Torre A/101/04 Contrato/x', 'Propiedades/Torre A', 'Propiedades/A/00 Datos del cliente', 'Otra'].every(x => !sube(x)), '5. y a ninguna otra carpeta');
+  ok(c.api({ action: 'uploadFile', b64: 'eA==', name: 'x', mime: 'x', subfolder: 'Visitas/Torre B/202', session: 'tecnico' }).ok && c.llego.pop()[4] === 'Visitas/Torre B/202', '5. el equipo sube donde siempre');
+  /* el enlace del cliente, sin sesión */
+  const doc = x => { c.llego.length = 0; const r = c.api(Object.assign({ action: 'uploadFile', b64: 'eA==', name: 'dpi.jpg', mime: 'image/jpeg', subfolder: 'Propiedades/Torre B/00 Datos del cliente' }, x)); return r.ok ? c.llego[0][4] : r.error; };
+  ok(doc({ proyecto_id: 'pA', k: 'llavedelenlace' }) === 'Propiedades/A/00 Datos del cliente', '5. con la llave del enlace sube, y siempre a la carpeta de ese proyecto');
+  ok([{}, { proyecto_id: 'pA' }, { proyecto_id: 'pA', k: 'otrallave1' }, { proyecto_id: 'pB', k: 'llavedelenlace' }, { proyecto_id: 'pA', k: 'llavedelenlace', subfolder: 'Visitas/Torre A/General' }].every(x => doc(x) === 'session'), '5. sin la llave, con otra o a otra carpeta, no');
 }
 {
   const cod = fs.readFileSync(path.join(DIR, 'Código.js'), 'utf8');

@@ -8,10 +8,16 @@ let fallo = 0; const ok = (c, m) => { if (c) console.log('✓ ' + m); else { con
 const igual = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); ok(x === y, m + (x === y ? '' : ' → ' + x)); };
 
 /* 1 · la regla */
+const DIRECTO = /\.\s*appendRow\s*\(|\.\s*setValues\s*\(|\.\s*setValue\s*\((?!\s*celda_\()|\.\s*setFormula|\.\s*setRichTextValue|\.\s*copyTo\s*\(|\bSheets\s*\.\s*Spreadsheets\b|\[\s*['"`](appendRow|set(Value|Formula|RichTextValue)\w*|copyTo)['"`]\s*\]/;
+ok(["sh.appendRow(f)", "r.setValues(v)", "r.setValue(x)", "r.setFormulaR1C1(x)", "r.setRichTextValue(t)", "r.setRichTextValues(t)", "r.copyTo(d)", "Sheets.Spreadsheets.Values.update(a, b, c)", "sh['appendRow'](f)", 'r["setValue"](x)', "r[ 'copyTo' ](d)"].every(l => DIRECTO.test(l)) &&
+  !["r.setValue(celda_(x))", "agregarFila_(sh, f)", "ponerFilas_(r, f)", "r.getValues()", "o['nombre']"].some(l => DIRECTO.test(l)), 'la regla reconoce todas las formas de escribir directo y deja pasar las nuestras');
+/* Un monto va como número: hoy la app no escribe las hojas de montos (viven en el estado del proyecto). La pantalla que empiece a hacerlo manda números. */
+const MONTOS = /(create|update)"\s*,\s*\{\s*sheet:\s*"(07_|08_|09_|10_|11_)/;
+ok(!MONTOS.test(fs.readFileSync(path.join(DIR, '..', 'assets', 'app', 'plantilla.html'), 'utf8')), 'ninguna pantalla manda montos escritos como texto a las hojas. Si una empieza a escribirlas, conviértelos con + o Number() antes y ajusta esta revisión');
 const malas = [];
 fs.readdirSync(DIR).filter(f => /\.js$/.test(f)).forEach(f => fs.readFileSync(path.join(DIR, f), 'utf8').split('\n').forEach((l, i) => {
   if (/^function (agregarFila_|ponerFilas_)\(/.test(l)) return;
-  if (/\.\s*appendRow\s*\(|\.\s*setValues\s*\(|\.\s*setValue\s*\((?!\s*celda_\()|\.\s*setFormula/.test(l)) malas.push(f + ':' + (i + 1) + ' ' + l.trim().slice(0, 90));
+  if (DIRECTO.test(l)) malas.push(f + ':' + (i + 1) + ' ' + l.trim().slice(0, 90));
 }));
 ok(!malas.length, 'nadie escribe en la hoja directo. Usa agregarFila_(sh, fila) o ponerFilas_(rango, filas), y setValue(celda_(x)) para una celda' + malas.map(x => '\n    ' + x).join(''));
 

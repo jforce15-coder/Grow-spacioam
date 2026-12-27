@@ -236,11 +236,11 @@ function route(e) {
       case "create":     r = apiCreate(p.sheet, p.data); cacheDrop_(); try { loginDuenoDespuesDe_(p.sheet, r && (r.id || r[SCHEMA[p.sheet] ? SCHEMA[p.sheet][0] : ""] || (p.data || {})[SCHEMA[p.sheet] ? SCHEMA[p.sheet][0] : ""]), p); } catch (eL) {} break;
       case "update":     r = apiUpdate(p.sheet, p.id, p.data); cacheDrop_(); try { loginDuenoDespuesDe_(p.sheet, p.id, p); } catch (eL) {} break;
       case "delete":     r = apiDelete(p.sheet, p.id); cacheDrop_(); break;
-      case "uploadFile": r = uploadFile(p.b64, p.name, p.mime, p.subfolder); cacheDrop_(); break;
+      case "uploadFile": r = uploadFile(p.b64, p.name, p.mime, __pub ? datosCarpeta_(p) : p.subfolder); cacheDrop_(); break;
       /* Autoguardado colaborativo: el estado completo de un proyecto, con versión. */
       case "saveState": {   // quién guarda lo dice el servidor (la sesión o el enlace del cliente), nunca lo que manda la página
         var __enlace = __pub && !__alc.todo;
-        r = saveState(p.proyecto_id, p.version, p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
+        r = saveState(p.proyecto_id, p.version, __alc.rol === "dueno" && !__pub ? alcEstadoConservado_(p.proyecto_id, p.json) : p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
         if (__enlace && r) delete r.por;
         break;
       }
@@ -266,7 +266,8 @@ var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1 };
 /* Fase 1c · formulario «datos del cliente» (grow.spacioam.com/?datos=<proyecto>&k=<llave>): lo llena el
    propietario SIN sesión, así que solo esto pasa sin ella:
    · saveState de SU fila DATOS-<proyecto>, si trae la llave del enlace (= datosToken del proyecto);
-   · uploadFile a «Propiedades/<…>/00 Datos del cliente» (las fotos del DPI);
+   · uploadFile a «Propiedades/<proyecto>/00 Datos del cliente» (las fotos del DPI), con esa misma llave; la carpeta la
+     pone el servidor (datosCarpeta_);
    · notify a hola@spacioam.com (el aviso de «datos recibidos»).
    Leer (getStates) sigue pidiendo sesión: el formulario solo pierde el «volver con lo que ya mandó». */
 function datosClientePasa_(p) {
@@ -275,18 +276,27 @@ function datosClientePasa_(p) {
     var pid = String(p.proyecto_id || '');
     if (pid.indexOf('DATOS-') !== 0) return false;
     var k = ''; try { k = String((JSON.parse(p.json || '{}') || {}).k || ''); } catch (e) {}
-    if (!k) return false;
-    var est = (getStates('', [pid.slice(6)]).estados || [])[0], j = {};
-    try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
-    if (j.datosToken) return String(j.datosToken) === k;
-    return datosAdoptarLlave_(pid.slice(6), est, j, k);
+    return datosLlaveVale_(pid.slice(6), k);
   }
-  if (a === 'uploadFile') return /^Propiedades\/[^\/]+(\/[^\/]+)?\/00 Datos del cliente$/.test(String(p.subfolder || '')) && String(p.b64 || '').length < 12000000;
+  if (a === 'uploadFile') return /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || '')) && String(p.b64 || '').length < 12000000 && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   if (a === 'notify') {
     var to = Array.isArray(p.to) ? p.to : [p.to];
     return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com';
   }
   return false;
+}
+/* ¿Es la llave del enlace de ese proyecto? La misma revisión para mandar los datos y para subir los documentos. */
+function datosLlaveVale_(id, k) {
+  if (!id || !k || id.indexOf('DATOS-') === 0) return false;
+  var est = (getStates('', [id]).estados || [])[0], j = {};
+  try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
+  if (j.datosToken) return String(j.datosToken) === k;
+  return datosAdoptarLlave_(id, est, j, k);
+}
+function datosCarpeta_(p) {
+  var est = (getStates('', [String(p.proyecto_id)]).estados || [])[0], j = {};
+  try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
+  return 'Propiedades/' + (String(j.nombre || '').replace(/\//g, '-').trim() || p.proyecto_id) + '/' + CARPETA_DATOS_CLIENTE_;
 }
 /* 10-nov-2026 · Amalfi 808: la llave del enlace (datosToken) se creó en la pantalla de Grow y nunca se guardó, y el
    formulario del cliente decía «No pudimos enviar tus datos». Si el proyecto NO tiene llave guardada, la del primer

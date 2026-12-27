@@ -7961,10 +7961,10 @@ class Component extends DCLogic {
       this.guardarSesion(m);
     } else this.avisar("No se pudo crear la contraseña. Intenta de nuevo.");
   }
-  apiUpload(dataUrl, name, subfolder) {    // Sube un archivo (data URL/base64) a Drive vía uploadFile; devuelve la URL.
+  apiUpload(dataUrl, name, subfolder, extra) {    // Sube un archivo (data URL/base64) a Drive vía uploadFile; devuelve la URL.
     if (!dataUrl) return Promise.resolve(null);
     const mime = (String(dataUrl).match(/^data:([^;]+)/) || [])[1] || "image/png";
-    return this.api("uploadFile", { b64: dataUrl, name: name, mime: mime, subfolder: subfolder || "" })
+    return this.api("uploadFile", { b64: dataUrl, name: name, mime: mime, subfolder: subfolder || "", ...(extra || {}) })
       .then((r) => (r && r.url) || null)
       .catch((e) => { console.warn("uploadFile", e); return null; });
   }
@@ -8351,7 +8351,7 @@ class Component extends DCLogic {
       fr.onerror = () => res(null);
       fr.readAsDataURL(file);
     });
-    leer.then(data => this.apiUpload(data, k + " · " + (file.name || "documento"), "Propiedades/" + (ctx.proyecto || ctx.pid) + "/00 Datos del cliente"))
+    leer.then(data => this.apiUpload(data, k + " · " + (file.name || "documento"), "Propiedades/" + (ctx.proyecto || ctx.pid) + "/00 Datos del cliente", { proyecto_id: ctx.pid, k: ctx.k }))
       .then(url => {
         this.setState(st => ({ dcSubiendo: { ...(st.dcSubiendo || {}), [k]: false } }));
         if (!url) { this.avisar("No pudimos subir el archivo. Intenta de nuevo o sigue sin él: te lo pedimos después."); return; }
@@ -13699,7 +13699,7 @@ class Component extends DCLogic {
       });
       this.setState({ modal: null });
       this.avisar("Contrato firmado. El PDF con certificado va en camino a ambas partes.");
-      this.persistirFirma(pDue, this._firmaDibujoData ? { tipo: "imagen", data: this._firmaDibujoData } : { tipo: "texto" }, "Propiedades/" + (pDue ? pDue.edificio : "") + "/" + (pDue ? pDue.apto : "") + "/04 Contrato");
+      this.persistirFirma(pDue, this._firmaDibujoData ? { tipo: "imagen", data: this._firmaDibujoData } : { tipo: "texto" }, "Propiedades/" + ((pDue && pDue.edificio) || "") + "/" + ((pDue && pDue.apto) || "") + "/04 Contrato");
     };
     return vals;
   }
