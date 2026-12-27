@@ -210,7 +210,7 @@ function secDato_(b) {
    se apagan (activa=false; no se borran). Nunca van en el repo: solo en la hoja. */
 function secCuentasHoja_() {
   var ss = ss_(), sh = ss.getSheetByName('41_CUENTAS');
-  if (!sh) { sh = ss.insertSheet('41_CUENTAS'); sh.getRange(1, 1, 1, SCHEMA['41_CUENTAS'].length).setValues([SCHEMA['41_CUENTAS']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet('41_CUENTAS'); ponerFilas_(sh.getRange(1, 1, 1, SCHEMA['41_CUENTAS'].length), [SCHEMA['41_CUENTAS']]).setFontWeight('bold'); sh.setFrozenRows(1); }
   sh.getRange('D:D').setNumberFormat('@');   // el número queda como texto (sin perder ceros ni guiones)
   return sh;
 }
@@ -224,7 +224,7 @@ function secCuentas_(b) {
   if (Array.isArray(b.guardar)) {
     var nuevas = b.guardar.map(function (c, i) {
       c = c || {};
-      var o = { banco: String(c.banco || '').trim().slice(0, 60), tipo: String(c.tipo || '').trim().slice(0, 60), numero: String(c.numero || '').trim().slice(0, 40), nombre: String(c.nombre || '').trim().slice(0, 80) };
+      var o = { banco: String(c.banco || '').trim().slice(0, 60), tipo: String(c.tipo || '').trim().slice(0, 60), numero: String(c.numero || '').replace(/^[\s=+\-@']+/, '').trim().slice(0, 40), nombre: String(c.nombre || '').trim().slice(0, 80) };
       if (!o.banco || !o.numero || !o.nombre) throw new Error('Cuenta ' + (i + 1) + ': faltan banco, número o a nombre de quién.');
       if (String(o.numero).replace(/\D/g, '').length < 6) throw new Error('Cuenta ' + (i + 1) + ': el número debe tener al menos 6 dígitos.');
       return o;

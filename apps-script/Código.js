@@ -112,7 +112,7 @@ function setup() {
     var cols = SCHEMA[name];
     // Encabezados en fila 1 (solo si faltan o cambiaron)
     var head = sh.getRange(1, 1, 1, cols.length);
-    head.setValues([cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
+    ponerFilas_(head, [cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
     sh.setFrozenRows(1);
     // Bandas alternas
     try { sh.getBandings().forEach(function(b){ b.remove(); }); } catch(e){}
@@ -152,7 +152,7 @@ function limpiarUsuarios() {
   if (!sh) throw new Error("Corre setup() primero.");
   var cols = SCHEMA["17_USUARIOS"].length;
   if (sh.getMaxRows() > 1) sh.getRange(2, 1, sh.getMaxRows() - 1, cols).clearContent();
-  sh.getRange(2, 1, USUARIOS_REALES.length, cols).setValues(USUARIOS_REALES);
+  ponerFilas_(sh.getRange(2, 1, USUARIOS_REALES.length, cols), USUARIOS_REALES);
   return USUARIOS_REALES.length + " usuarios reales escritos.";
 }
 
@@ -193,7 +193,7 @@ function seed_(ss) {
 function seedIfEmpty_(ss, name, rows) {
   var sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() > 1) return; // ya tiene datos
-  if (rows.length) sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  if (rows.length) ponerFilas_(sh.getRange(2, 1, rows.length, rows[0].length), rows);
 }
 
 /* ═══ API REST ═══ */
@@ -209,12 +209,16 @@ function route(e) {
     var __ses = sesionDe_(p); registrarAcceso_(p.action, __ses ? true : esRobot_(p) ? 'r' : false);
     var __docs = typeof documentosApi_ === 'function' && documentosApi_(p, __ses); if (__docs) return out({ ok: true, data: __docs });   // documentos del portal del propietario (documentos.js): revisa quién pregunta
     var __pub = datosClientePasa_(p);
+    if (!__pub && !__ses && !esRobot_(p) && datosEsForm_(p)) return out({ ok: false, error: "Este enlace ya no sirve. Pídele uno nuevo a Spacio AM." });
+    if (__pub && p.action === "uploadFile") { var __arch = datosArchivo_(p); if (__arch) return out({ ok: false, error: __arch }); }
+    if (__pub && p.action === "notify" && !datosTope_("DATOS_AVISOS", String(p.proyecto_id), 10)) return out({ ok: false, error: "Hoy ya se mandaron 10 avisos con este enlace." });
     var __bloq = __pub ? null : exigirSesion_(p.action, !!__ses, p, ['ping', 'enlace']); if (__bloq) return __bloq;   // fase 1c: solo bloquea con SESION_EXIGIR = 1
     var a = p.action, r;
     /* Qué ve y qué toca esta sesión (alcance.js): el propietario, solo lo suyo; sin sesión, nada. El formulario público
        de «datos del cliente» (__pub) ya pasó su propia revisión. */
     var __alc = alcance_(p, __ses);
-    if (ALC_ESCRIBE_[a] && !__pub) { var __no = alcPuedeEscribir_(__alc, p); if (__no) return out({ ok: false, error: __no }); }
+    if (ALC_ESCRIBE_[a] && !__pub) { var __no = alcPuedeEscribir_(__alc, p); if (__no) return out({ ok: false, error: __no }); p.data = alcPreparar_(__alc, p); }
+    if (a === "uploadFile" && !__pub && !__alc.todo && alcRuta_(p.subfolder).split("/").pop() === CARPETA_COMPROBANTES_) { var __comp = datosArchivo_(p, __alc.email); if (__comp) return out({ ok: false, error: __comp }); }
     if (ALC_SOLO_EQUIPO_[a] && !__alc.todo) return out({ ok: false, error: "Esa acción es solo para el equipo de Spacio AM." });
     switch (a) {
       case "getAll":     r = alcTodo_(__alc, apiGetAll(p.fresh === true || p.fresh === "true")); if (__ses) cerrarDocsUnaVez_(); break;
@@ -236,9 +240,14 @@ function route(e) {
       case "create":     r = apiCreate(p.sheet, p.data); cacheDrop_(); try { loginDuenoDespuesDe_(p.sheet, r && (r.id || r[SCHEMA[p.sheet] ? SCHEMA[p.sheet][0] : ""] || (p.data || {})[SCHEMA[p.sheet] ? SCHEMA[p.sheet][0] : ""]), p); } catch (eL) {} break;
       case "update":     r = apiUpdate(p.sheet, p.id, p.data); cacheDrop_(); try { loginDuenoDespuesDe_(p.sheet, p.id, p); } catch (eL) {} break;
       case "delete":     r = apiDelete(p.sheet, p.id); cacheDrop_(); break;
-      case "uploadFile": r = uploadFile(p.b64, p.name, p.mime, p.subfolder); cacheDrop_(); break;
+      case "uploadFile": r = uploadFile(p.b64, p.name, p.mime, __pub ? datosCarpeta_(p) : p.subfolder); cacheDrop_(); break;
       /* Autoguardado colaborativo: el estado completo de un proyecto, con versión. */
-      case "saveState": r = saveState(p.proyecto_id, p.version, p.json, p.por); cacheDrop_(); break;
+      case "saveState": {   // quién guarda lo dice el servidor (la sesión o el enlace del cliente), nunca lo que manda la página
+        var __enlace = __pub && !__alc.todo;
+        r = saveState(p.proyecto_id, p.version, __alc.rol === "dueno" && !__pub ? alcEstadoConservado_(__alc, p.proyecto_id, p.json) : p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
+        if (__enlace && r) delete r.por;
+        break;
+      }
       case "getStates": r = alcEstados_(__alc, getStates(p.since, p.ids)); break;
       case "notify":     r = notify(p); break;
       case "enviarCorreo": r = notify(p); break;
@@ -246,6 +255,7 @@ function route(e) {
       /* DPI y documentos del cliente: privados en Drive; solo el equipo con sesión los ve (fase 1c lo exige). */
       case "verDoc":     r = verDocCliente_(p.fileId); break;
       /* Enlaces cortos (enlaces.js): «acortar» pide sesión; «enlace» es pública (la usa 404.html) y solo devuelve el enlace. */
+      case "datosLlave": r = p.contar === "firmas" ? alcContarFirmas_() : p.contar ? datosSinLlave_() : datosLlaveDe_(String(p.proyecto_id || ""), __alc.email); break;   // enlace de «datos del cliente»: solo el equipo
       case "acortar":    r = acortarEnlace_(p.url, __ses, p); break;
       case "enlace":     r = abrirEnlace_(p.codigo); break;
       default: return out({ ok:false, error:"Acción desconocida: " + a });
@@ -257,12 +267,13 @@ function route(e) {
 }
 /* Acciones que escriben (un propietario solo en lo suyo) y acciones solo del equipo (ver alcance.js). */
 var ALC_ESCRIBE_ = { create: 1, update: 1, delete: 1, uploadFile: 1, saveState: 1, notify: 1, enviarCorreo: 1 };
-var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1 };
+var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1, datosLlave: 1 };
 /* Fase 1c · formulario «datos del cliente» (grow.spacioam.com/?datos=<proyecto>&k=<llave>): lo llena el
    propietario SIN sesión, así que solo esto pasa sin ella:
    · saveState de SU fila DATOS-<proyecto>, si trae la llave del enlace (= datosToken del proyecto);
-   · uploadFile a «Propiedades/<…>/00 Datos del cliente» (las fotos del DPI);
-   · notify a hola@spacioam.com (el aviso de «datos recibidos»).
+   · uploadFile a «Propiedades/<proyecto>/00 Datos del cliente» (las fotos del DPI), con esa misma llave; la carpeta la
+     pone el servidor (datosCarpeta_);
+   · notify a hola@spacioam.com (el aviso de «datos recibidos»), con esa llave y hasta 10 al día por proyecto.
    Leer (getStates) sigue pidiendo sesión: el formulario solo pierde el «volver con lo que ya mandó». */
 function datosClientePasa_(p) {
   var a = String((p && p.action) || '');
@@ -270,39 +281,85 @@ function datosClientePasa_(p) {
     var pid = String(p.proyecto_id || '');
     if (pid.indexOf('DATOS-') !== 0) return false;
     var k = ''; try { k = String((JSON.parse(p.json || '{}') || {}).k || ''); } catch (e) {}
-    if (!k) return false;
-    var est = (getStates('', [pid.slice(6)]).estados || [])[0], j = {};
-    try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
-    if (j.datosToken) return String(j.datosToken) === k;
-    return datosAdoptarLlave_(pid.slice(6), est, j, k);
+    return datosLlaveVale_(pid.slice(6), k);
   }
-  if (a === 'uploadFile') return /^Propiedades\/[^\/]+(\/[^\/]+)?\/00 Datos del cliente$/.test(String(p.subfolder || '')) && String(p.b64 || '').length < 12000000;
+  if (a === 'uploadFile') return /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || '')) && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   if (a === 'notify') {
     var to = Array.isArray(p.to) ? p.to : [p.to];
-    return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com';
+    return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com' && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   }
   return false;
 }
-/* 10-nov-2026 · Amalfi 808: la llave del enlace (datosToken) se creó en la pantalla de Grow y nunca se guardó, y el
-   formulario del cliente decía «No pudimos enviar tus datos». Si el proyecto NO tiene llave guardada, la del primer
-   envío queda como la del proyecto (y desde ahí manda esa). Solo para proyectos de los últimos 30 días que todavía no
-   tienen datos recibidos (fila DATOS-), y con una llave con la forma de las que crea la app. El equipo igual revisa
-   los datos antes de aplicarlos. */
-var DATOS_ADOPTAR_DIAS_ = 30;
-function datosAdoptarLlave_(id, est, j, k) {
-  if (!est || !/^[a-z0-9]{8,24}$/.test(k)) return false;
-  var desde = Date.parse(String(j.creado || est.actualizado || '').slice(0, 10));
-  if (!desde || (Date.now() - desde) > DATOS_ADOPTAR_DIAS_ * 86400000) return false;
-  if ((getStates('', ['DATOS-' + id]).estados || []).length) return false;
+/* ¿Es algo que manda el formulario «datos del cliente»? (con su llave o sin ella) */
+function datosEsForm_(p) {
+  return p.action === 'saveState' ? String(p.proyecto_id || '').indexOf('DATOS-') === 0 : p.action === 'uploadFile' && /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || ''));
+}
+/* Cuenta una vez más lo de hoy de ese proyecto. false: ya llegó al tope del día. */
+function datosTope_(clave, id, tope) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var P = PropertiesService.getScriptProperties(), hoy = hoyEtapa_(), v = {};
+    try { v = JSON.parse(P.getProperty(clave) || '{}') || {}; } catch (e) {}
+    if (v.dia !== hoy) v = { dia: hoy, n: {} };
+    if ((v.n[id] || 0) >= tope) return false;
+    v.n[id] = (v.n[id] || 0) + 1; P.setProperty(clave, JSON.stringify(v));
+    return true;
+  } finally { lock.releaseLock(); }
+}
+/* Lo que sube el cliente sin sesión: imagen o PDF de verdad (lo dicen los primeros bytes, no el nombre) y hasta 30 por
+   proyecto al día. También el comprobante de un depósito, que sube el propietario con su sesión (de: su correo). null = pasa; si no,
+   el motivo para el cliente. */
+var DATOS_SUBIDAS_DIA_ = 30;
+function datosArchivo_(p, de) {
+  var b64 = String(p.b64 || ''); b64 = b64.slice(b64.indexOf(',') + 1);
+  if (b64.length >= 12000000) return 'El archivo pesa demasiado. Sube uno de menos de 8 MB.';
+  var c = ''; try { c = Utilities.base64Decode(b64.slice(0, 32)).map(function (x) { return String.fromCharCode(x & 255); }).join(''); } catch (e) {}
+  var tipo = /^\xFF\xD8\xFF/.test(c) ? 'image/jpeg' : /^\x89PNG/.test(c) ? 'image/png' : /^GIF8/.test(c) ? 'image/gif' : /^RIFF[\s\S]{4}WEBP/.test(c) ? 'image/webp'
+    : /^[\s\S]{4}ftyp(hei|hev|mif1|msf1)/.test(c) ? 'image/heic' : /^%PDF-/.test(c) ? 'application/pdf' : '';
+  if (!tipo) return 'Solo se puede subir una foto o un PDF.';
+  p.mime = tipo;
+  return datosTope_('DATOS_SUBIDAS', de || String(p.proyecto_id), DATOS_SUBIDAS_DIA_) ? null
+    : 'Hoy ya se subieron ' + DATOS_SUBIDAS_DIA_ + ' archivos' + (de ? '' : ' con este enlace') + '. Vuelve a intentar mañana o escríbele a Spacio AM.';
+}
+/* ¿Es la llave del enlace de ese proyecto? La misma revisión para mandar los datos y para subir los documentos. */
+function datosLlaveVale_(id, k) {
+  if (!id || !k || id.indexOf('DATOS-') === 0) return false;
+  var j = alcEstadoJson_((getStates('', [id]).estados || [])[0]);
+  return !!(j && j.datosToken) && String(j.datosToken) === k;
+}
+function datosCarpeta_(p) {
+  var est = (getStates('', [String(p.proyecto_id)]).estados || [])[0], j = {};
+  try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
+  return 'Propiedades/' + (String(j.nombre || '').replace(/\//g, '-').trim() || p.proyecto_id) + '/' + CARPETA_DATOS_CLIENTE_;
+}
+/* La llave del enlace nace y se guarda aquí, cuando el equipo abre «Solicitar datos al cliente»; un envío nunca la pone.
+   (El 9-nov-2026 una llave quedó solo en la pantalla y el cliente no pudo enviar sus datos.) Si el proyecto ya tiene
+   llave, devuelve esa. Si no, crea una: el enlace que se hubiera mandado antes deja de servir y la página lo avisa. */
+function datosLlaveDe_(id, por) {
+  if (!id || id.indexOf('DATOS-') === 0) throw new Error('Falta el proyecto.');
   for (var intento = 0; intento < 3; intento++) {
-    j.datosToken = k;
-    var r = saveState(id, est.version, JSON.stringify(j), 'cliente · llave del enlace');
-    if (r && r.saved) { try { cacheDrop_(); } catch (e) {} return true; }
-    est = (getStates('', [id]).estados || [])[0]; if (!est) return false;
-    j = {}; try { j = JSON.parse(est.json || '{}') || {}; } catch (e) {}
-    if (j.datosToken) return String(j.datosToken) === k;
+    var est = (getStates('', [id]).estados || [])[0], j = alcEstadoJson_(est);
+    if (!j) throw new Error('El proyecto todavía se está guardando. Intenta en unos segundos.');
+    if (j.datosToken) return { llave: String(j.datosToken), nueva: false };
+    var dat = alcEstadoJson_((getStates('', ['DATOS-' + id]).estados || [])[0]), ya = String((dat && dat.k) || '');   // si ya mandó sus datos, sigue con su enlace
+    var vale = /^[a-z0-9]{8,24}$/.test(ya);
+    j.datosToken = vale ? ya : Utilities.getUuid().replace(/-/g, '').slice(0, 24);
+    var r = saveState(id, est.version, JSON.stringify(j), por);
+    if (r && r.saved) { cacheDrop_(); return { llave: j.datosToken, nueva: !vale }; }
   }
-  return false;
+  throw new Error('No pudimos guardar el enlace. Intenta otra vez.');
+}
+/* Cuántos proyectos no tienen llave guardada ni datos recibidos (solo cifras): { sin_llave, solicitados, recientes }.
+   «solicitados»: además consta que se les pidió. «recientes»: creados en los últimos 30 días. */
+function datosSinLlave_() {
+  var es = getStates('', []).estados || [], con = {}, r = { sin_llave: 0, solicitados: 0, recientes: 0 };
+  es.forEach(function (e) { if (e.proyecto_id.indexOf('DATOS-') === 0) con[e.proyecto_id.slice(6)] = 1; });
+  es.forEach(function (e) {
+    var j = alcEstadoJson_(e); if (!j || e.proyecto_id.indexOf('DATOS-') === 0 || con[e.proyecto_id] || j.datosToken || j.etapa === 'descartado') return;
+    r.sin_llave++; if (j.datosSolicitado) r.solicitados++;
+    if (Date.now() - Date.parse(String(j.creado || '').slice(0, 10)) < 30 * 86400000) r.recientes++;
+  });
+  return r;
 }
 function out(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -331,6 +388,14 @@ function rowToObj_(cols, row) {
   }
   return o;
 }
+/* Un texto entra a la hoja como texto: con el apóstrofo delante, Google no lo toma como fórmula, y al leerlo no aparece.
+   Los números, las fechas y los sí/no pasan igual, y también un número negativo que llega escrito («-5»), que sigue siendo número. */
+function celda_(v) {
+  return typeof v === "string" && /^\s*[=+\-@']/.test(v) && !/^\s*-\d+(\.\d+)?\s*$/.test(v) ? "'" + v : v;
+}
+/* LAS DOS ÚNICAS formas de escribir filas en las hojas de Grow: .github/hoja-segura.js no deja usar las de Google directo. */
+function agregarFila_(sh, fila) { sh.appendRow(fila.map(celda_)); }
+function ponerFilas_(rango, filas) { return rango.setValues(filas.map(function (f) { return f.map(celda_); })); }
 /* objeto → fila, respetando el orden de columnas y serializando objetos. */
 function objToRow_(cols, obj) {
   return cols.map(function(c) {
@@ -407,7 +472,7 @@ function apiCreate(name, data) {
   for (var i = 1; i < existing.length; i++) if (String(existing[i][0]) === String(data[pk]))
     throw new Error("Ya existe " + pk + " = " + data[pk]);
   if (name === "01_PROYECTOS" && !data.etapa_desde) data.etapa_desde = hoyEtapa_();
-  sh.appendRow(objToRow_(cols, data));
+  agregarFila_(sh, objToRow_(cols, data));
   return { created:true, id:data[pk] };
 }
 function apiUpdate(name, id, data) {
@@ -421,7 +486,7 @@ function apiUpdate(name, id, data) {
       // Fecha en que el proyecto entró a su etapa actual (para avisar de lo detenido)
       if (name === "01_PROYECTOS" && (merged.etapa !== etapaAntes || !merged.etapa_desde) && !(data && data.etapa_desde)) merged.etapa_desde = hoyEtapa_();
       merged[cols[0]] = id; // la PK no cambia
-      sh.getRange(i + 1, 1, 1, cols.length).setValues([objToRow_(cols, merged)]);
+      ponerFilas_(sh.getRange(i + 1, 1, 1, cols.length), [objToRow_(cols, merged)]);
       return { updated:true, id:id };
     }
   }
@@ -432,7 +497,7 @@ function hoyEtapa_() { return Utilities.formatDate(new Date(), "America/Guatemal
 function rellenarEtapaDesde() {
   var sh = sheet_("01_PROYECTOS"), cols = SCHEMA["01_PROYECTOS"], ci = cols.indexOf("etapa_desde"), hoy = hoyEtapa_(), n = 0;
   var v = sh.getDataRange().getValues();
-  for (var i = 1; i < v.length; i++) if (v[i][0] && !v[i][ci]) { sh.getRange(i + 1, ci + 1).setValue(hoy); n++; }
+  for (var i = 1; i < v.length; i++) if (v[i][0] && !v[i][ci]) { sh.getRange(i + 1, ci + 1).setValue(celda_(hoy)); n++; }
   return "etapa_desde rellenada en " + n + " proyectos.";
 }
 function apiDelete(name, id) {
@@ -453,7 +518,7 @@ function estadoSheet_() {
   var ss = ss_(), sh = ss.getSheetByName(ESTADO_SHEET), cols = SCHEMA[ESTADO_SHEET];
   if (!sh) {
     sh = ss.insertSheet(ESTADO_SHEET);
-    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
+    ponerFilas_(sh.getRange(1, 1, 1, cols.length), [cols]).setFontWeight("bold").setBackground("#3E3F3F").setFontColor("#FFFFFF");
     sh.setFrozenRows(1);
   }
   return sh;
@@ -489,10 +554,10 @@ function saveState(pid, version, json, por) {
       var cur = parseInt(data[i][1], 10) || 0;
       if (cur !== v) return { conflict: true, version: cur, actualizado: String(data[i][2] || ""), por: String(data[i][3] || ""), json: estadoJoin_(data[i]) };
       var nv = cur + 1;
-      sh.getRange(i + 1, 1, 1, cols.length).setValues([estadoRow_(pid, nv, por, json)]);
+      ponerFilas_(sh.getRange(i + 1, 1, 1, cols.length), [estadoRow_(pid, nv, por, json)]);
       return { saved: true, version: nv, actualizado: new Date().toISOString() };
     }
-    sh.appendRow(estadoRow_(pid, 1, por, json));
+    agregarFila_(sh, estadoRow_(pid, 1, por, json));
     return { saved: true, version: 1, actualizado: new Date().toISOString() };
   } finally { lock.releaseLock(); }
 }
@@ -568,8 +633,8 @@ function uploadFile(b64, name, mime, subfolder) {
 /* ═══ Documentos del cliente (DPI, acta, patente) — privados ═══
    Viven en «Propiedades/<proyecto>/00 Datos del cliente» sin enlace público. verDoc los entrega en base64 solo dentro
    de esa carpeta (no sirve para leer cualquier archivo del Drive) y solo con sesión. */
-var CARPETA_DATOS_CLIENTE_ = "00 Datos del cliente";
-function esCarpetaDatosCliente_(folder) { return !!folder && folder.getName() === CARPETA_DATOS_CLIENTE_; }
+var CARPETA_DATOS_CLIENTE_ = "00 Datos del cliente", CARPETA_COMPROBANTES_ = "06 Comprobantes";   // privadas: solo el equipo, con verDoc
+function esCarpetaDatosCliente_(folder) { return !!folder && [CARPETA_DATOS_CLIENTE_, CARPETA_COMPROBANTES_].indexOf(folder.getName()) >= 0; }
 function verDocCliente_(fileId) {
   var id = String(fileId || "").replace(/[^A-Za-z0-9_-]/g, "");
   if (!id) throw new Error("Falta el archivo.");
