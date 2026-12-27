@@ -211,12 +211,14 @@ function route(e) {
     var __pub = datosClientePasa_(p);
     if (!__pub && !__ses && !esRobot_(p) && datosEsForm_(p)) return out({ ok: false, error: "Este enlace ya no sirve. Pídele uno nuevo a Spacio AM." });
     if (__pub && p.action === "uploadFile") { var __arch = datosArchivo_(p); if (__arch) return out({ ok: false, error: __arch }); }
+    if (__pub && p.action === "notify" && !datosTope_("DATOS_AVISOS", String(p.proyecto_id), 10)) return out({ ok: false, error: "Hoy ya se mandaron 10 avisos con este enlace." });
     var __bloq = __pub ? null : exigirSesion_(p.action, !!__ses, p, ['ping', 'enlace']); if (__bloq) return __bloq;   // fase 1c: solo bloquea con SESION_EXIGIR = 1
     var a = p.action, r;
     /* Qué ve y qué toca esta sesión (alcance.js): el propietario, solo lo suyo; sin sesión, nada. El formulario público
        de «datos del cliente» (__pub) ya pasó su propia revisión. */
     var __alc = alcance_(p, __ses);
     if (ALC_ESCRIBE_[a] && !__pub) { var __no = alcPuedeEscribir_(__alc, p); if (__no) return out({ ok: false, error: __no }); p.data = alcPreparar_(__alc, p); }
+    if (a === "uploadFile" && !__pub && !__alc.todo && alcRuta_(p.subfolder).split("/").pop() === CARPETA_COMPROBANTES_) { var __comp = datosArchivo_(p, __alc.email); if (__comp) return out({ ok: false, error: __comp }); }
     if (ALC_SOLO_EQUIPO_[a] && !__alc.todo) return out({ ok: false, error: "Esa acción es solo para el equipo de Spacio AM." });
     switch (a) {
       case "getAll":     r = alcTodo_(__alc, apiGetAll(p.fresh === true || p.fresh === "true")); if (__ses) cerrarDocsUnaVez_(); break;
@@ -253,7 +255,7 @@ function route(e) {
       /* DPI y documentos del cliente: privados en Drive; solo el equipo con sesión los ve (fase 1c lo exige). */
       case "verDoc":     r = verDocCliente_(p.fileId); break;
       /* Enlaces cortos (enlaces.js): «acortar» pide sesión; «enlace» es pública (la usa 404.html) y solo devuelve el enlace. */
-      case "datosLlave": r = p.contar ? datosSinLlave_() : datosLlaveDe_(String(p.proyecto_id || ""), __alc.email); break;   // enlace de «datos del cliente»: solo el equipo
+      case "datosLlave": r = p.contar === "firmas" ? alcContarFirmas_() : p.contar ? datosSinLlave_() : datosLlaveDe_(String(p.proyecto_id || ""), __alc.email); break;   // enlace de «datos del cliente»: solo el equipo
       case "acortar":    r = acortarEnlace_(p.url, __ses, p); break;
       case "enlace":     r = abrirEnlace_(p.codigo); break;
       default: return out({ ok:false, error:"Acción desconocida: " + a });
@@ -271,7 +273,7 @@ var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1, datosLlave: 1 };
    · saveState de SU fila DATOS-<proyecto>, si trae la llave del enlace (= datosToken del proyecto);
    · uploadFile a «Propiedades/<proyecto>/00 Datos del cliente» (las fotos del DPI), con esa misma llave; la carpeta la
      pone el servidor (datosCarpeta_);
-   · notify a hola@spacioam.com (el aviso de «datos recibidos»).
+   · notify a hola@spacioam.com (el aviso de «datos recibidos»), con esa llave y hasta 10 al día por proyecto.
    Leer (getStates) sigue pidiendo sesión: el formulario solo pierde el «volver con lo que ya mandó». */
 function datosClientePasa_(p) {
   var a = String((p && p.action) || '');
@@ -284,7 +286,7 @@ function datosClientePasa_(p) {
   if (a === 'uploadFile') return /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || '')) && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   if (a === 'notify') {
     var to = Array.isArray(p.to) ? p.to : [p.to];
-    return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com';
+    return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com' && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   }
   return false;
 }
@@ -292,10 +294,23 @@ function datosClientePasa_(p) {
 function datosEsForm_(p) {
   return p.action === 'saveState' ? String(p.proyecto_id || '').indexOf('DATOS-') === 0 : p.action === 'uploadFile' && /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || ''));
 }
+/* Cuenta una vez más lo de hoy de ese proyecto. false: ya llegó al tope del día. */
+function datosTope_(clave, id, tope) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var P = PropertiesService.getScriptProperties(), hoy = hoyEtapa_(), v = {};
+    try { v = JSON.parse(P.getProperty(clave) || '{}') || {}; } catch (e) {}
+    if (v.dia !== hoy) v = { dia: hoy, n: {} };
+    if ((v.n[id] || 0) >= tope) return false;
+    v.n[id] = (v.n[id] || 0) + 1; P.setProperty(clave, JSON.stringify(v));
+    return true;
+  } finally { lock.releaseLock(); }
+}
 /* Lo que sube el cliente sin sesión: imagen o PDF de verdad (lo dicen los primeros bytes, no el nombre) y hasta 30 por
-   proyecto al día. null = pasa; si no, el motivo para el cliente. */
+   proyecto al día. También el comprobante de un depósito, que sube el propietario con su sesión (de: su correo). null = pasa; si no,
+   el motivo para el cliente. */
 var DATOS_SUBIDAS_DIA_ = 30;
-function datosArchivo_(p) {
+function datosArchivo_(p, de) {
   var b64 = String(p.b64 || ''); b64 = b64.slice(b64.indexOf(',') + 1);
   if (b64.length >= 12000000) return 'El archivo pesa demasiado. Sube uno de menos de 8 MB.';
   var c = ''; try { c = Utilities.base64Decode(b64.slice(0, 32)).map(function (x) { return String.fromCharCode(x & 255); }).join(''); } catch (e) {}
@@ -303,15 +318,8 @@ function datosArchivo_(p) {
     : /^[\s\S]{4}ftyp(hei|hev|mif1|msf1)/.test(c) ? 'image/heic' : /^%PDF-/.test(c) ? 'application/pdf' : '';
   if (!tipo) return 'Solo se puede subir una foto o un PDF.';
   p.mime = tipo;
-  var lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try {
-    var P = PropertiesService.getScriptProperties(), hoy = hoyEtapa_(), id = String(p.proyecto_id), v = {};
-    try { v = JSON.parse(P.getProperty('DATOS_SUBIDAS') || '{}') || {}; } catch (e) {}
-    if (v.dia !== hoy) v = { dia: hoy, n: {} };
-    if ((v.n[id] || 0) >= DATOS_SUBIDAS_DIA_) return 'Hoy ya se subieron ' + DATOS_SUBIDAS_DIA_ + ' archivos con este enlace. Vuelve a intentar mañana o escríbele a Spacio AM.';
-    v.n[id] = (v.n[id] || 0) + 1; P.setProperty('DATOS_SUBIDAS', JSON.stringify(v));
-  } finally { lock.releaseLock(); }
-  return null;
+  return datosTope_('DATOS_SUBIDAS', de || String(p.proyecto_id), DATOS_SUBIDAS_DIA_) ? null
+    : 'Hoy ya se subieron ' + DATOS_SUBIDAS_DIA_ + ' archivos' + (de ? '' : ' con este enlace') + '. Vuelve a intentar mañana o escríbele a Spacio AM.';
 }
 /* ¿Es la llave del enlace de ese proyecto? La misma revisión para mandar los datos y para subir los documentos. */
 function datosLlaveVale_(id, k) {
@@ -625,8 +633,8 @@ function uploadFile(b64, name, mime, subfolder) {
 /* ═══ Documentos del cliente (DPI, acta, patente) — privados ═══
    Viven en «Propiedades/<proyecto>/00 Datos del cliente» sin enlace público. verDoc los entrega en base64 solo dentro
    de esa carpeta (no sirve para leer cualquier archivo del Drive) y solo con sesión. */
-var CARPETA_DATOS_CLIENTE_ = "00 Datos del cliente";
-function esCarpetaDatosCliente_(folder) { return !!folder && folder.getName() === CARPETA_DATOS_CLIENTE_; }
+var CARPETA_DATOS_CLIENTE_ = "00 Datos del cliente", CARPETA_COMPROBANTES_ = "06 Comprobantes";   // privadas: solo el equipo, con verDoc
+function esCarpetaDatosCliente_(folder) { return !!folder && [CARPETA_DATOS_CLIENTE_, CARPETA_COMPROBANTES_].indexOf(folder.getName()) >= 0; }
 function verDocCliente_(fileId) {
   var id = String(fileId || "").replace(/[^A-Za-z0-9_-]/g, "");
   if (!id) throw new Error("Falta el archivo.");

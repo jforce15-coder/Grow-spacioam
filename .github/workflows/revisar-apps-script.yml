@@ -12,6 +12,7 @@ on:
       - ".github/entrar-sin-cupo.js"
       - ".github/documentos-portal.js"
       - ".github/alcance.js"
+      - ".github/portal-propietario.js"
       - ".github/enlaces.js"
       - ".github/hoja-segura.js"
       - ".github/datos-llave.js"
@@ -49,6 +50,10 @@ jobs:
       - name: Qué ve cada sesión, el propietario solo lo suyo, sin sesión nada y el equipo todo (dobles)
         # 26-nov-2026: getAll y getStates devolvían todos los proyectos a cualquier sesión, también a la de un propietario.
         run: node .github/alcance.js apps-script
+
+      - name: Portal del propietario, lo que sube y firma queda guardado de verdad o la página lo dice (dobles)
+        # 27-dic-2026: el comprobante no se subía, las fotos se perdían al recargar y la firma se daba por hecha sin confirmarla.
+        run: node .github/portal-propietario.js
 
       - name: JSON y .clasp.json
         run: |
