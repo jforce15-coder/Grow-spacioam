@@ -11,6 +11,8 @@ on:
       - "index.html"
       - "assets/app/**"
       - "tools/aligerar.js"
+      - "docs-store.js"
+      - ".github/id-docs.js"
       - ".github/workflows/revisar-index.yml"
 
 jobs:
@@ -25,3 +27,6 @@ jobs:
 
       - name: index.html liviano y piezas con su sello al día
         run: node tools/aligerar.js --revisar
+
+      - name: Los contratos nuevos llevan un id largo (dobles)
+        run: node .github/id-docs.js
