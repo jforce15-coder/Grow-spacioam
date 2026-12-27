@@ -209,12 +209,14 @@ function route(e) {
     var __ses = sesionDe_(p); registrarAcceso_(p.action, __ses ? true : esRobot_(p) ? 'r' : false);
     var __docs = typeof documentosApi_ === 'function' && documentosApi_(p, __ses); if (__docs) return out({ ok: true, data: __docs });   // documentos del portal del propietario (documentos.js): revisa quién pregunta
     var __pub = datosClientePasa_(p);
+    if (!__pub && !__ses && !esRobot_(p) && datosEsForm_(p)) return out({ ok: false, error: "Este enlace ya no sirve. Pídele uno nuevo a Spacio AM." });
+    if (__pub && p.action === "uploadFile") { var __arch = datosArchivo_(p); if (__arch) return out({ ok: false, error: __arch }); }
     var __bloq = __pub ? null : exigirSesion_(p.action, !!__ses, p, ['ping', 'enlace']); if (__bloq) return __bloq;   // fase 1c: solo bloquea con SESION_EXIGIR = 1
     var a = p.action, r;
     /* Qué ve y qué toca esta sesión (alcance.js): el propietario, solo lo suyo; sin sesión, nada. El formulario público
        de «datos del cliente» (__pub) ya pasó su propia revisión. */
     var __alc = alcance_(p, __ses);
-    if (ALC_ESCRIBE_[a] && !__pub) { var __no = alcPuedeEscribir_(__alc, p); if (__no) return out({ ok: false, error: __no }); }
+    if (ALC_ESCRIBE_[a] && !__pub) { var __no = alcPuedeEscribir_(__alc, p); if (__no) return out({ ok: false, error: __no }); p.data = alcPreparar_(__alc, p); }
     if (ALC_SOLO_EQUIPO_[a] && !__alc.todo) return out({ ok: false, error: "Esa acción es solo para el equipo de Spacio AM." });
     switch (a) {
       case "getAll":     r = alcTodo_(__alc, apiGetAll(p.fresh === true || p.fresh === "true")); if (__ses) cerrarDocsUnaVez_(); break;
@@ -240,7 +242,7 @@ function route(e) {
       /* Autoguardado colaborativo: el estado completo de un proyecto, con versión. */
       case "saveState": {   // quién guarda lo dice el servidor (la sesión o el enlace del cliente), nunca lo que manda la página
         var __enlace = __pub && !__alc.todo;
-        r = saveState(p.proyecto_id, p.version, __alc.rol === "dueno" && !__pub ? alcEstadoConservado_(p.proyecto_id, p.json) : p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
+        r = saveState(p.proyecto_id, p.version, __alc.rol === "dueno" && !__pub ? alcEstadoConservado_(__alc, p.proyecto_id, p.json) : p.json, __enlace ? "cliente · enlace" : __alc.email); cacheDrop_();
         if (__enlace && r) delete r.por;
         break;
       }
@@ -251,6 +253,7 @@ function route(e) {
       /* DPI y documentos del cliente: privados en Drive; solo el equipo con sesión los ve (fase 1c lo exige). */
       case "verDoc":     r = verDocCliente_(p.fileId); break;
       /* Enlaces cortos (enlaces.js): «acortar» pide sesión; «enlace» es pública (la usa 404.html) y solo devuelve el enlace. */
+      case "datosLlave": r = p.contar ? datosSinLlave_() : datosLlaveDe_(String(p.proyecto_id || ""), __alc.email); break;   // enlace de «datos del cliente»: solo el equipo
       case "acortar":    r = acortarEnlace_(p.url, __ses, p); break;
       case "enlace":     r = abrirEnlace_(p.codigo); break;
       default: return out({ ok:false, error:"Acción desconocida: " + a });
@@ -262,7 +265,7 @@ function route(e) {
 }
 /* Acciones que escriben (un propietario solo en lo suyo) y acciones solo del equipo (ver alcance.js). */
 var ALC_ESCRIBE_ = { create: 1, update: 1, delete: 1, uploadFile: 1, saveState: 1, notify: 1, enviarCorreo: 1 };
-var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1 };
+var ALC_SOLO_EQUIPO_ = { diag: 1, importSheet: 1, verDoc: 1, datosLlave: 1 };
 /* Fase 1c · formulario «datos del cliente» (grow.spacioam.com/?datos=<proyecto>&k=<llave>): lo llena el
    propietario SIN sesión, así que solo esto pasa sin ella:
    · saveState de SU fila DATOS-<proyecto>, si trae la llave del enlace (= datosToken del proyecto);
@@ -278,46 +281,77 @@ function datosClientePasa_(p) {
     var k = ''; try { k = String((JSON.parse(p.json || '{}') || {}).k || ''); } catch (e) {}
     return datosLlaveVale_(pid.slice(6), k);
   }
-  if (a === 'uploadFile') return /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || '')) && String(p.b64 || '').length < 12000000 && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
+  if (a === 'uploadFile') return /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || '')) && datosLlaveVale_(String(p.proyecto_id || ''), String(p.k || ''));
   if (a === 'notify') {
     var to = Array.isArray(p.to) ? p.to : [p.to];
     return to.length === 1 && String(to[0] || '').trim().toLowerCase() === 'hola@spacioam.com';
   }
   return false;
 }
+/* ¿Es algo que manda el formulario «datos del cliente»? (con su llave o sin ella) */
+function datosEsForm_(p) {
+  return p.action === 'saveState' ? String(p.proyecto_id || '').indexOf('DATOS-') === 0 : p.action === 'uploadFile' && /\/\s*00 Datos del cliente[\s\/]*$/.test(String(p.subfolder || ''));
+}
+/* Lo que sube el cliente sin sesión: imagen o PDF de verdad (lo dicen los primeros bytes, no el nombre) y hasta 30 por
+   proyecto al día. null = pasa; si no, el motivo para el cliente. */
+var DATOS_SUBIDAS_DIA_ = 30;
+function datosArchivo_(p) {
+  var b64 = String(p.b64 || ''); b64 = b64.slice(b64.indexOf(',') + 1);
+  if (b64.length >= 12000000) return 'El archivo pesa demasiado. Sube uno de menos de 8 MB.';
+  var c = ''; try { c = Utilities.base64Decode(b64.slice(0, 32)).map(function (x) { return String.fromCharCode(x & 255); }).join(''); } catch (e) {}
+  var tipo = /^\xFF\xD8\xFF/.test(c) ? 'image/jpeg' : /^\x89PNG/.test(c) ? 'image/png' : /^GIF8/.test(c) ? 'image/gif' : /^RIFF[\s\S]{4}WEBP/.test(c) ? 'image/webp'
+    : /^[\s\S]{4}ftyp(hei|hev|mif1|msf1)/.test(c) ? 'image/heic' : /^%PDF-/.test(c) ? 'application/pdf' : '';
+  if (!tipo) return 'Solo se puede subir una foto o un PDF.';
+  p.mime = tipo;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var P = PropertiesService.getScriptProperties(), hoy = hoyEtapa_(), id = String(p.proyecto_id), v = {};
+    try { v = JSON.parse(P.getProperty('DATOS_SUBIDAS') || '{}') || {}; } catch (e) {}
+    if (v.dia !== hoy) v = { dia: hoy, n: {} };
+    if ((v.n[id] || 0) >= DATOS_SUBIDAS_DIA_) return 'Hoy ya se subieron ' + DATOS_SUBIDAS_DIA_ + ' archivos con este enlace. Vuelve a intentar mañana o escríbele a Spacio AM.';
+    v.n[id] = (v.n[id] || 0) + 1; P.setProperty('DATOS_SUBIDAS', JSON.stringify(v));
+  } finally { lock.releaseLock(); }
+  return null;
+}
 /* ¿Es la llave del enlace de ese proyecto? La misma revisión para mandar los datos y para subir los documentos. */
 function datosLlaveVale_(id, k) {
   if (!id || !k || id.indexOf('DATOS-') === 0) return false;
-  var est = (getStates('', [id]).estados || [])[0], j = {};
-  try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
-  if (j.datosToken) return String(j.datosToken) === k;
-  return datosAdoptarLlave_(id, est, j, k);
+  var j = alcEstadoJson_((getStates('', [id]).estados || [])[0]);
+  return !!(j && j.datosToken) && String(j.datosToken) === k;
 }
 function datosCarpeta_(p) {
   var est = (getStates('', [String(p.proyecto_id)]).estados || [])[0], j = {};
   try { j = JSON.parse((est && est.json) || '{}') || {}; } catch (e) {}
   return 'Propiedades/' + (String(j.nombre || '').replace(/\//g, '-').trim() || p.proyecto_id) + '/' + CARPETA_DATOS_CLIENTE_;
 }
-/* 10-nov-2026 · Amalfi 808: la llave del enlace (datosToken) se creó en la pantalla de Grow y nunca se guardó, y el
-   formulario del cliente decía «No pudimos enviar tus datos». Si el proyecto NO tiene llave guardada, la del primer
-   envío queda como la del proyecto (y desde ahí manda esa). Solo para proyectos de los últimos 30 días que todavía no
-   tienen datos recibidos (fila DATOS-), y con una llave con la forma de las que crea la app. El equipo igual revisa
-   los datos antes de aplicarlos. */
-var DATOS_ADOPTAR_DIAS_ = 30;
-function datosAdoptarLlave_(id, est, j, k) {
-  if (!est || !/^[a-z0-9]{8,24}$/.test(k)) return false;
-  var desde = Date.parse(String(j.creado || est.actualizado || '').slice(0, 10));
-  if (!desde || (Date.now() - desde) > DATOS_ADOPTAR_DIAS_ * 86400000) return false;
-  if ((getStates('', ['DATOS-' + id]).estados || []).length) return false;
+/* La llave del enlace nace y se guarda aquí, cuando el equipo abre «Solicitar datos al cliente»; un envío nunca la pone.
+   (El 9-nov-2026 una llave quedó solo en la pantalla y el cliente no pudo enviar sus datos.) Si el proyecto ya tiene
+   llave, devuelve esa. Si no, crea una: el enlace que se hubiera mandado antes deja de servir y la página lo avisa. */
+function datosLlaveDe_(id, por) {
+  if (!id || id.indexOf('DATOS-') === 0) throw new Error('Falta el proyecto.');
   for (var intento = 0; intento < 3; intento++) {
-    j.datosToken = k;
-    var r = saveState(id, est.version, JSON.stringify(j), 'cliente · llave del enlace');
-    if (r && r.saved) { try { cacheDrop_(); } catch (e) {} return true; }
-    est = (getStates('', [id]).estados || [])[0]; if (!est) return false;
-    j = {}; try { j = JSON.parse(est.json || '{}') || {}; } catch (e) {}
-    if (j.datosToken) return String(j.datosToken) === k;
+    var est = (getStates('', [id]).estados || [])[0], j = alcEstadoJson_(est);
+    if (!j) throw new Error('El proyecto todavía se está guardando. Intenta en unos segundos.');
+    if (j.datosToken) return { llave: String(j.datosToken), nueva: false };
+    var dat = alcEstadoJson_((getStates('', ['DATOS-' + id]).estados || [])[0]), ya = String((dat && dat.k) || '');   // si ya mandó sus datos, sigue con su enlace
+    var vale = /^[a-z0-9]{8,24}$/.test(ya);
+    j.datosToken = vale ? ya : Utilities.getUuid().replace(/-/g, '').slice(0, 24);
+    var r = saveState(id, est.version, JSON.stringify(j), por);
+    if (r && r.saved) { cacheDrop_(); return { llave: j.datosToken, nueva: !vale }; }
   }
-  return false;
+  throw new Error('No pudimos guardar el enlace. Intenta otra vez.');
+}
+/* Cuántos proyectos no tienen llave guardada ni datos recibidos (solo cifras): { sin_llave, solicitados, recientes }.
+   «solicitados»: además consta que se les pidió. «recientes»: creados en los últimos 30 días. */
+function datosSinLlave_() {
+  var es = getStates('', []).estados || [], con = {}, r = { sin_llave: 0, solicitados: 0, recientes: 0 };
+  es.forEach(function (e) { if (e.proyecto_id.indexOf('DATOS-') === 0) con[e.proyecto_id.slice(6)] = 1; });
+  es.forEach(function (e) {
+    var j = alcEstadoJson_(e); if (!j || e.proyecto_id.indexOf('DATOS-') === 0 || con[e.proyecto_id] || j.datosToken || j.etapa === 'descartado') return;
+    r.sin_llave++; if (j.datosSolicitado) r.solicitados++;
+    if (Date.now() - Date.parse(String(j.creado || '').slice(0, 10)) < 30 * 86400000) r.recientes++;
+  });
+  return r;
 }
 function out(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);

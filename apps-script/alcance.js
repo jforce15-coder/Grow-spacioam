@@ -90,24 +90,92 @@ function alcEstados_(alc, r) {
 
 /* Lo que el portal cambia en 01_PROYECTOS: la etapa, al firmar. Una columna más en su pantalla se agrega aquí. */
 var ALC_COLS_PROYECTO_ = ['etapa'];
-/* Lo que dice de quién es un proyecto y cuál es su carpeta: en el estado que guarda un propietario, siempre queda lo que ya
-   estaba guardado (si aún no hay estado, lo de su fila en 01_PROYECTOS). Todo lo demás se guarda como llega. */
-var ALC_FIJAS_ = { id: 'proyecto_id', duenoId: 'dueno_id', nombre: 'nombre', edificio: 'edificio', apto: 'apartamento', datosToken: '', creado: '' };
+/* Lo que manda al firmar (persistirFirma en la página). Los valores los pone alcPreparar_. */
+var ALC_COLS_FIRMA_ = { '13_CONTRATOS': ['proyecto_id', 'estado', 'fecha_firma'], '14_FIRMAS': ['contrato_id', 'nombre', 'rol', 'correo', 'metodo', 'firma_url', 'fecha_hora'] };
+/* Lo que un propietario guarda de su proyecto: lo que su portal de verdad cambia, y todo lo demás queda como estaba.
+   · brief: su «cómo lo sueñas» (texto, fotos ya subidas, cuándo lo envió).
+   · anteproyecto: en cada espacio, su comentario y la opción que elige.
+   · presupuesto que está viendo: de «enviado» a «aprobado», y los depósitos que agrega. Los ítems, los precios y los depósitos
+     que ya estaban no cambian; la fecha la pone el servidor.
+   · contrato: su firma. Las de otros propietarios quedan como estaban; la contrafirma de Spacio AM es automática cuando ya
+     firmaron todos, igual que en la página (contratoConsolidado).
+   Algo nuevo en su pantalla se agrega aquí. Si el proyecto aún no tiene estado, se parte de su fila en 01_PROYECTOS: lo que
+   falte lo sigue armando la página con las hojas. */
+var ALC_FIJAS_ = { id: 'proyecto_id', nombre: 'nombre', edificio: 'edificio', apto: 'apartamento', duenoId: 'dueno_id' };
 function alcEstadoJson_(e) {
   var j = null; try { j = JSON.parse(String((e && e.json) || 'null').replace(/^~/, '')); } catch (x) {}
   return j && typeof j === 'object' ? j : null;
 }
-function alcEstadoConservado_(pid, json) {
+function alcEstadoConservado_(alc, pid, json) {
   var j = null; try { j = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) {}
   if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('El proyecto llegó incompleto. Recarga la página.');
-  var antes = alcEstadoJson_((getStates('', [String(pid)]).estados || [])[0]);
-  var fila = antes ? null : readAll_('01_PROYECTOS').filter(function (r) { return String(r.proyecto_id) === String(pid); })[0] || {};
-  Object.keys(ALC_FIJAS_).forEach(function (k) {
-    var v = antes ? antes[k] : fila[ALC_FIJAS_[k]];
-    if (v === undefined) delete j[k]; else j[k] = v;
-  });
-  return JSON.stringify(j);
+  var est = (getStates('', [String(pid)]).estados || [])[0], o = alcEstadoJson_(est);
+  if (est && !o) throw new Error('No pudimos leer el proyecto. Escríbele a Spacio AM.');   // no se escribe encima de algo que no se entiende
+  if (!o) {
+    var fila = readAll_('01_PROYECTOS').filter(function (r) { return String(r.proyecto_id) === String(pid); })[0] || {};
+    o = {}; Object.keys(ALC_FIJAS_).forEach(function (k) { if (fila[ALC_FIJAS_[k]] !== undefined) o[k] = fila[ALC_FIJAS_[k]]; });
+  }
+  if (j.brief && typeof j.brief === 'object') o.brief = alcBrief_(o.brief, j.brief);
+  alcEspacios_(o.anteproyecto, j.anteproyecto);
+  alcPresupuesto_(o, j);
+  alcFirmar_(o, j.contrato, alc.email);
+  o._mod = Date.now();
+  return JSON.stringify(o);
 }
+function alcBrief_(antes, b) {
+  var o = Object.assign({}, antes);
+  if (typeof b.texto === 'string') o.texto = b.texto.slice(0, 20000);
+  if (Array.isArray(b.fotos)) o.fotos = b.fotos.filter(function (u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u); }).slice(0, 200);
+  ['enviado', 'actualizado'].forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(b[k] || ''))) o[k] = b[k]; });
+  return o;
+}
+function alcEspacios_(antes, llega) {
+  var suyos = (llega && llega.espacios) || [];
+  if (!antes || !Array.isArray(antes.espacios) || !Array.isArray(suyos)) return;
+  antes.espacios.forEach(function (e, i) {
+    var n = suyos[i]; if (!e || !n || n.nombre !== e.nombre) return;
+    if (typeof n.comentario === 'string') e.comentario = n.comentario.slice(0, 5000);
+    if ([1, 2, 3, 4].indexOf(n.favoritaAdmin) >= 0) e.favoritaAdmin = n.favoritaAdmin;
+  });
+}
+/* La página guarda el presupuesto activo dos veces (presupuesto y presupuestos[presIdx], ver normalizarPres): aquí también. */
+function alcPresupuesto_(o, j) {
+  var lista = Array.isArray(o.presupuestos) && o.presupuestos.length ? o.presupuestos : null;
+  var i = lista ? Math.min(Math.max(Number(o.presIdx) || 0, 0), lista.length - 1) : -1, p = lista ? lista[i] : o.presupuesto, n = j.presupuesto;
+  if (!p || !n || typeof n !== 'object' || (p.id && n.id !== p.id)) return;
+  if (p.estado === 'enviado' && n.estado === 'aprobado') p.estado = 'aprobado';
+  /* Un depósito se reconoce por su comprobante y su monto, no por la fecha: la página conserva la suya hasta recargar. */
+  var clave = function (d) { return String((d && d.comprobante) || '') + '|' + Number(d && d.monto); }, hay = {};
+  (p.depositos || []).forEach(function (d) { hay[clave(d)] = 1; });
+  (Array.isArray(n.depositos) ? n.depositos : []).forEach(function (d) {
+    if (!d || hay[clave(d)] || !(Number(d.monto) > 0) || !isFinite(d.monto) || !/^comprobante-\d{1,4}\.pdf$/.test(String(d.comprobante || ''))) return;
+    hay[clave(d)] = 1;
+    (p.depositos = p.depositos || []).push({ fecha: hoyEtapa_(), monto: Number(d.monto), comprobante: d.comprobante, verificado: false });   // lo verifica el equipo
+  });
+  if (lista) o.presupuesto = p;
+}
+/* Quién firma por Spacio AM, igual que en la página. */
+function alcEsSpacio_(f) { return /spacio|host|administrador/i.test((f.rol || '') + ' ' + (f.nombre || '')) || /@spacioam\.com$/i.test(f.correo || ''); }
+/* Cuál de los firmantes es quien tiene la sesión: por su correo; si no, el único propietario o el primero sin correo. −1: ninguno. */
+function alcMiFirma_(firmantes, email) {
+  var otros = firmantes.map(function (f, i) { return i; }).filter(function (i) { return !alcEsSpacio_(firmantes[i] || {}); });
+  var mio = otros.filter(function (i) { return String(firmantes[i].correo || '').trim().toLowerCase() === email; });
+  if (!mio.length && otros.length > 1) mio = otros.filter(function (i) { return !String(firmantes[i].correo || '').trim(); });
+  if (!mio.length && otros.length === 1) mio = otros;
+  return mio.length ? mio[0] : -1;
+}
+/* ¿Ya firmaron los demás propietarios? */
+function alcFaltaMiFirma_(firmantes, mio) { return firmantes.every(function (f, i) { return i === mio || alcEsSpacio_(f) || !!f.firmado; }); }
+function alcFirmar_(o, n, email) {
+  var c = o.contrato, fs = (c && c.firmantes) || [];
+  if (!fs.length || !n || n.estado !== 'firmado' || c.estado === 'firmado' || c.estado === 'anulado') return;
+  var i = alcMiFirma_(fs, email); if (i < 0 || !((n.firmantes || [])[i] || {}).firmado) return;
+  fs[i].firmado = true;
+  if (!alcFaltaMiFirma_(fs, i)) return;
+  fs.forEach(function (f) { f.firmado = true; });
+  c.estado = 'firmado'; c.fechaFirma = hoyEtapa_(); c.pdf = c.pdf || 'contrato-' + o.id + '.pdf';
+}
+
 /* Una ruta como la recorre uploadFile (Código.js): sin partes vacías ni espacios de más. */
 function alcRuta_(ruta) { return String(ruta || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean).join('/'); }
 /* Las carpetas donde sube el portal: la firma del contrato y las fotos de «cómo lo sueñas» de cada proyecto suyo. */
@@ -129,7 +197,6 @@ function alcPuedeEscribir_(alc, p) {
   if (alc.todo) return null;
   if (alc.rol !== 'dueno') return 'Sin permiso en Grow.';
   var a = String(p.action || ''), hoja = String(p.sheet || ''), d = p.data || {};
-  var leer = function (n) { return readAll_(n); };
   if (a === 'saveState') return alcEsSuyo_(alc, p.proyecto_id) ? null : 'Ese proyecto no es tuyo.';
   if (a === 'notify' || a === 'enviarCorreo') {   // el aviso al equipo (por ejemplo, «cómo lo sueñas»)
     var to = Array.isArray(p.to) ? p.to : String(p.to || '').split(/[,;\s]+/);
@@ -140,14 +207,41 @@ function alcPuedeEscribir_(alc, p) {
     if (!alcEsSuyo_(alc, p.id)) return 'Ese proyecto no es tuyo.';
     return Object.keys(d).every(function (c) { return ALC_COLS_PROYECTO_.indexOf(c) >= 0; }) ? null : 'Ese dato lo cambia el equipo de Spacio AM.';
   }
+  if (ALC_COLS_FIRMA_[hoja] && !Object.keys(d).every(function (c) { return ALC_COLS_FIRMA_[hoja].indexOf(c) >= 0; })) return 'Ese dato lo cambia el equipo de Spacio AM.';
+  if (hoja === '13_CONTRATOS' && d.estado != null && d.estado !== 'Firmado') return 'Ese dato lo cambia el equipo de Spacio AM.';
   if (a === 'create' && hoja === '13_CONTRATOS') return alcEsSuyo_(alc, d.proyecto_id) ? null : 'Ese proyecto no es tuyo.';
   if (a === 'update' && hoja === '13_CONTRATOS') {
-    var c = alcFilas_(alc, hoja, readAll_(hoja), leer).filter(function (x) { return String(x.contrato_id) === String(p.id); })[0];
-    return c && (d.proyecto_id == null || alcEsSuyo_(alc, d.proyecto_id)) ? null : 'Ese contrato no es tuyo.';
+    var c = alcContrato_(alc, p.id);
+    return c && (d.proyecto_id == null || String(d.proyecto_id) === String(c.proyecto_id)) ? null : 'Ese contrato no es tuyo.';
   }
   if (a === 'create' && hoja === '14_FIRMAS') {
-    var mio = alcFilas_(alc, '13_CONTRATOS', readAll_('13_CONTRATOS'), leer).some(function (x) { return String(x.contrato_id) === String(d.contrato_id); });
-    return mio ? null : 'Ese contrato no es tuyo.';
+    var k = alcContrato_(alc, d.contrato_id); if (!k) return 'Ese contrato no es tuyo.';
+    var fs = alcFirmantes_(k.proyecto_id);
+    return !fs.length || alcMiFirma_(fs, alc.email) >= 0 ? null : 'No encontramos tu firma en ese contrato. Escríbele a Spacio AM.';
   }
   return 'Esa acción es solo para el equipo de Spacio AM.';
+}
+function alcContrato_(alc, id) {
+  return alcFilas_(alc, '13_CONTRATOS', readAll_('13_CONTRATOS'), readAll_).filter(function (x) { return String(x.contrato_id) === String(id); })[0] || null;
+}
+function alcFirmantes_(pid) { var o = alcEstadoJson_((getStates('', [String(pid)]).estados || [])[0]); return (o && o.contrato && o.contrato.firmantes) || []; }
+/* Con el permiso ya revisado: lo que se escribe en las hojas cuando un propietario firma. De quién es la firma sale del contrato
+   y de su sesión; las fechas y la etapa, del servidor. */
+function alcPreparar_(alc, p) {
+  if (alc.rol !== 'dueno' || (p.action !== 'create' && p.action !== 'update')) return p.data;
+  var d = p.data || {}, hoja = String(p.sheet || '');
+  if (hoja === '01_PROYECTOS') { var o = alcEstadoJson_((getStates('', [String(p.id)]).estados || [])[0]); return o && o.etapa ? { etapa: o.etapa } : {}; }
+  if (hoja === '13_CONTRATOS') {
+    var c = p.action === 'update' ? alcContrato_(alc, p.id) : null, fs = alcFirmantes_(c ? c.proyecto_id : d.proyecto_id), base = c ? {} : { proyecto_id: d.proyecto_id };
+    if (d.estado !== 'Firmado' || (c && (c.estado === 'Firmado' || c.estado === 'Anulado'))) return base;
+    var todos = !fs.length || alcFaltaMiFirma_(fs, alcMiFirma_(fs, alc.email));
+    return Object.assign(base, todos ? { estado: 'Firmado', fecha_firma: hoyEtapa_() } : c ? {} : { estado: 'Enviado a firma' });
+  }
+  if (hoja === '14_FIRMAS') {
+    var lista = alcFirmantes_(alcContrato_(alc, d.contrato_id).proyecto_id), f = lista[alcMiFirma_(lista, alc.email)] || {};
+    var yo = f.nombre ? {} : readAll_('02_DUENOS').filter(function (x) { return alc.duenoIds.indexOf(String(x.dueno_id)) >= 0; })[0] || {};
+    return { contrato_id: d.contrato_id, nombre: f.nombre || yo.nombre || '', rol: f.rol || 'Propietario', correo: f.correo || alc.email, metodo: d.metodo === 'imagen' ? 'imagen' : 'texto',
+      firma_url: /^https:\/\/drive\.google\.com\/[\w\/?=&-]+$/.test(String(d.firma_url || '')) ? d.firma_url : '', fecha_hora: new Date().toISOString() };
+  }
+  return p.data;
 }
